@@ -1,0 +1,567 @@
+import { useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import type { Provider, Snapshot } from "./types";
+
+const newId = () => `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+/** Che phần giữa của key, chỉ thấy 4 ký tự đầu và 4 ký tự cuối. */
+function maskKey(k: string): string {
+  const chars = Array.from(k);
+  if (chars.length <= 8) return "•".repeat(chars.length);
+  return (
+    chars.slice(0, 4).join("") +
+    "•".repeat(Math.min(chars.length - 8, 16)) +
+    chars.slice(-4).join("")
+  );
+}
+
+function hostOf(url: string): string {
+  return url.trim().replace(/^https?:\/\//, "").replace(/\/+$/, "") || "chưa có URL";
+}
+
+/** Chọn model khớp nhất trong danh sách vừa lấy. Danh sách đã xếp Claude lên đầu. */
+function pick(models: string[], kind: string): string {
+  const hits = models.filter((m) => m.toLowerCase().includes(kind));
+  return hits.length ? hits[hits.length - 1] : "";
+}
+
+function emptyProvider(): Provider {
+  return {
+    id: newId(),
+    name: "",
+    key: "",
+    base_url: "",
+    model: "",
+    sonnet: "",
+    opus: "",
+    haiku: "",
+    fable: "",
+    models: [],
+  };
+}
+
+/** Ô nhập API key: che giữa (chỉ thấy 4 ký tự đầu/cuối), nút mắt để xem đầy đủ. */
+function KeyInput(props: { value: string; onChange: (v: string) => void }) {
+  const [focus, setFocus] = useState(false);
+  const [reveal, setReveal] = useState(false);
+  const shown = reveal || focus;
+
+  return (
+    <div className="key-wrap">
+      <input
+        className="inp mono"
+        autoComplete="off"
+        spellCheck={false}
+        placeholder="sk-..."
+        value={shown ? props.value : maskKey(props.value)}
+        readOnly={!shown}
+        onFocus={() => setFocus(true)}
+        onBlur={() => setFocus(false)}
+        onChange={(e) => props.onChange(e.target.value)}
+      />
+      <button
+        type="button"
+        className="eye"
+        title={reveal ? "Ẩn API key" : "Xem API key"}
+        onClick={() => setReveal((v) => !v)}
+      >
+        {reveal ? (
+          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+            <path
+              d="M1.8 8s2.4-4.1 6.2-4.1S14.2 8 14.2 8s-2.4 4.1-6.2 4.1S1.8 8 1.8 8z"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.3"
+            />
+            <circle cx="8" cy="8" r="1.8" fill="none" stroke="currentColor" strokeWidth="1.3" />
+            <path
+              d="M2.6 2.6l10.8 10.8"
+              stroke="currentColor"
+              strokeWidth="1.3"
+              strokeLinecap="round"
+            />
+          </svg>
+        ) : (
+          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+            <path
+              d="M1.8 8s2.4-4.1 6.2-4.1S14.2 8 14.2 8s-2.4 4.1-6.2 4.1S1.8 8 1.8 8z"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.3"
+            />
+            <circle cx="8" cy="8" r="1.8" fill="none" stroke="currentColor" strokeWidth="1.3" />
+          </svg>
+        )}
+      </button>
+    </div>
+  );
+}
+
+function ModelPicker(props: {
+  value: string;
+  options: string[];
+  placeholder: string;
+  onChange: (v: string) => void;
+}) {
+  if (props.options.length > 0) {
+    return (
+      <select
+        className="inp mono"
+        value={props.value}
+        onChange={(e) => props.onChange(e.target.value)}
+      >
+        <option value="">— chọn model —</option>
+        {props.options.map((m) => (
+          <option key={m} value={m}>
+            {m}
+          </option>
+        ))}
+        {props.value && !props.options.includes(props.value) && (
+          <option value={props.value}>{props.value}</option>
+        )}
+      </select>
+    );
+  }
+  return (
+    <input
+      className="inp mono"
+      spellCheck={false}
+      placeholder={props.placeholder}
+      value={props.value}
+      onChange={(e) => props.onChange(e.target.value)}
+    />
+  );
+}
+
+function ProviderForm(props: {
+  p: Provider;
+  isActive: boolean;
+  fetching: boolean;
+  onPatch: (patch: Partial<Provider>) => void;
+  onFetch: () => void;
+  onRemove: () => void;
+}) {
+  const { p, onPatch } = props;
+  const hasModels = p.models.length > 0;
+
+  return (
+    <div className="card">
+      <div className="card-head">
+        <div>
+          <h2>{p.name.trim() || "Provider chưa đặt tên"}</h2>
+          <p>{hostOf(p.base_url)}</p>
+        </div>
+        {props.isActive && <span className="pill">Đang dùng</span>}
+        <div className="spacer" />
+        <button className="btn danger small" onClick={props.onRemove} title="Xoá provider">
+          Xoá
+        </button>
+      </div>
+
+      <div className="grid2">
+        <div className="field">
+          <label className="label">Tên provider</label>
+          <input
+            className="inp"
+            placeholder="hhtechapi"
+            value={p.name}
+            onChange={(e) => onPatch({ name: e.target.value })}
+          />
+        </div>
+        <div className="field">
+          <label className="label">Base URL</label>
+          <input
+            className="inp mono"
+            spellCheck={false}
+            placeholder="https://hhtechapi.com"
+            value={p.base_url}
+            onChange={(e) => onPatch({ base_url: e.target.value })}
+          />
+        </div>
+      </div>
+
+      <div className="field">
+        <label className="label">API key</label>
+        <KeyInput value={p.key} onChange={(v) => onPatch({ key: v })} />
+      </div>
+
+      <div className="row end" style={{ marginTop: 10 }}>
+        <span className="note">
+          {hasModels
+            ? `${p.models.length} model — chọn trong danh sách bên dưới`
+            : "Lấy model để các ô bên dưới chuyển thành dropdown"}
+        </span>
+        <button className="btn" onClick={props.onFetch} disabled={props.fetching}>
+          {props.fetching && <span className="spin" />}
+          {props.fetching ? "Đang lấy model…" : "Lấy model"}
+        </button>
+      </div>
+
+      <div className="slots">
+        <Slot
+          title="Model mặc định"
+          envKey="ANTHROPIC_MODEL"
+          placeholder="claude-sonnet-5-5"
+          value={p.model}
+          options={p.models}
+          onChange={(v) => onPatch({ model: v })}
+        />
+        <Slot
+          title="Sonnet"
+          envKey="ANTHROPIC_DEFAULT_SONNET_MODEL"
+          placeholder="claude-sonnet-..."
+          value={p.sonnet}
+          options={p.models}
+          onChange={(v) => onPatch({ sonnet: v })}
+        />
+        <Slot
+          title="Opus"
+          envKey="ANTHROPIC_DEFAULT_OPUS_MODEL"
+          placeholder="claude-opus-..."
+          value={p.opus}
+          options={p.models}
+          onChange={(v) => onPatch({ opus: v })}
+        />
+        <Slot
+          title="Haiku"
+          envKey="ANTHROPIC_DEFAULT_HAIKU_MODEL"
+          placeholder="claude-haiku-..."
+          value={p.haiku}
+          options={p.models}
+          onChange={(v) => onPatch({ haiku: v })}
+        />
+        <Slot
+          title="Fable"
+          envKey="ANTHROPIC_DEFAULT_FABLE_MODEL"
+          placeholder="claude-fable-..."
+          value={p.fable}
+          options={p.models}
+          onChange={(v) => onPatch({ fable: v })}
+        />
+      </div>
+    </div>
+  );
+}
+
+function Slot(props: {
+  title: string;
+  envKey: string;
+  placeholder: string;
+  value: string;
+  options: string[];
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="slot">
+      <div className="slot-title">
+        <b>{props.title}</b>
+        <span>{props.envKey}</span>
+      </div>
+      <ModelPicker
+        value={props.value}
+        options={props.options}
+        placeholder={props.placeholder}
+        onChange={props.onChange}
+      />
+    </div>
+  );
+}
+
+const appWindow = getCurrentWindow();
+
+/** Thanh tiêu đề tự vẽ: kéo để di chuyển, thu nhỏ và đóng xuống tray. */
+function TitleBar() {
+  return (
+    <header className="titlebar" data-tauri-drag-region>
+      <div className="tb-brand" data-tauri-drag-region>
+        <img src="/key.png" alt="" draggable={false} />
+        <span className="tb-title" data-tauri-drag-region>
+          apikey
+        </span>
+      </div>
+      <div className="tb-spacer" data-tauri-drag-region />
+      <div className="tb-actions">
+        <button className="neu-icon" title="Thu nhỏ" onClick={() => appWindow.minimize()}>
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+            <path d="M3.5 8h9" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+          </svg>
+        </button>
+        <button
+          className="neu-icon is-close"
+          title="Ẩn xuống tray"
+          onClick={() => appWindow.close()}
+        >
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+            <path
+              d="M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+            />
+          </svg>
+        </button>
+      </div>
+    </header>
+  );
+}
+
+export default function App() {
+  const [providers, setProviders] = useState<Provider[]>([]);
+  const [active, setActive] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [settingsPath, setSettingsPath] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [fetchingId, setFetchingId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [autostart, setAutostart] = useState(true);
+  /** Lỗi gần nhất, hiện ngay trên thanh dưới cùng thay vì bật popup. */
+  const [notice, setNotice] = useState<string | null>(null);
+  const firstSave = useRef(true);
+
+  useEffect(() => {
+    invoke<Snapshot>("load_state")
+      .then((s) => {
+        setProviders(s.providers);
+        setActive(s.active);
+        setSettingsPath(s.settings_path);
+        setSelected(s.active ?? s.providers[0]?.id ?? null);
+      })
+      .catch((e) => setNotice(String(e)))
+      .finally(() => setLoaded(true));
+
+    invoke<boolean>("autostart_enabled")
+      .then(setAutostart)
+      .catch(() => {});
+  }, []);
+
+  // Khi chuyển provider từ menu tray, backend bắn sự kiện để UI đồng bộ lại.
+  useEffect(() => {
+    let unlisten: (() => void) | null = null;
+    listen("state-changed", () => {
+      invoke<Snapshot>("load_state")
+        .then((s) => {
+          setProviders(s.providers);
+          setActive(s.active);
+        })
+        .catch(() => {});
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => {
+      unlisten?.();
+    };
+  }, []);
+
+  // Chuyển provider từ tray thất bại (thiếu key/model) thì hiện lý do.
+  useEffect(() => {
+    let unlisten: (() => void) | null = null;
+    listen<string>("apply-error", (e) => {
+      setNotice(e.payload);
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => {
+      unlisten?.();
+    };
+  }, []);
+
+  // Tự lưu danh sách sau khi ngừng gõ, để tray luôn thấy provider mới nhất.
+  useEffect(() => {
+    if (!loaded) return;
+    if (firstSave.current) {
+      firstSave.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      invoke("save_state", { providers }).catch((e) => setNotice(String(e)));
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [providers, loaded]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 8000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  const current = providers.find((p) => p.id === selected) ?? null;
+
+  const update = (id: string, patch: Partial<Provider>) =>
+    setProviders((list) => list.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+
+  const add = () => {
+    const p = emptyProvider();
+    setProviders((list) => [...list, p]);
+    setSelected(p.id);
+  };
+
+  const remove = (p: Provider) => {
+    const label = p.name.trim() || hostOf(p.base_url);
+    if (!window.confirm(`Xoá provider "${label}"?`)) return;
+    const next = providers.filter((x) => x.id !== p.id);
+    setProviders(next);
+    if (selected === p.id) setSelected(next[0]?.id ?? null);
+  };
+
+  const fetchModels = async (p: Provider) => {
+    setFetchingId(p.id);
+    try {
+      const models = await invoke<string[]>("fetch_models", {
+        baseUrl: p.base_url,
+        apiKey: p.key,
+      });
+      const patch: Partial<Provider> = { models };
+      const sonnet = p.sonnet || pick(models, "sonnet") || models[0] || "";
+      const opus = p.opus || pick(models, "opus") || sonnet;
+      if (!p.sonnet) patch.sonnet = sonnet;
+      if (!p.opus) patch.opus = opus;
+      if (!p.haiku) patch.haiku = pick(models, "haiku") || sonnet;
+      if (!p.fable) patch.fable = pick(models, "fable") || opus;
+      if (!p.model) patch.model = sonnet;
+      update(p.id, patch);
+    } catch (e) {
+      setNotice(String(e));
+    } finally {
+      setFetchingId(null);
+    }
+  };
+
+  /** Bật/tắt khởi động cùng Windows; lỗi thì trả công tắc về trạng thái cũ. */
+  const toggleAutostart = async () => {
+    const next = !autostart;
+    setAutostart(next);
+    try {
+      await invoke("set_autostart", { enabled: next });
+    } catch (e) {
+      setAutostart(!next);
+      setNotice(String(e));
+    }
+  };
+
+  const applyProvider = async (p: Provider) => {
+    setBusy(true);
+    try {
+      await invoke("apply_provider", { providers, id: p.id });
+      setActive(p.id);
+    } catch (e) {
+      setNotice(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="app">
+      <TitleBar />
+
+      <div className="shell">
+        <aside className="rail">
+          <div className="rail-head">
+            <h2>Nhà cung cấp</h2>
+            <span className="count">{providers.length}</span>
+          </div>
+
+          <div className="list">
+            {providers.map((p) => (
+              <div
+                key={p.id}
+                className={`prov${p.id === selected ? " sel" : ""}`}
+                role="button"
+                tabIndex={0}
+                onClick={() => setSelected(p.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") setSelected(p.id);
+                }}
+              >
+                <button className="prov-pick" onClick={() => setSelected(p.id)}>
+                  <span className="prov-name">{p.name.trim() || "Chưa đặt tên"}</span>
+                  <span className="prov-host">{hostOf(p.base_url)}</span>
+                </button>
+                <button
+                  className={`switch${p.id === active ? " on" : ""}`}
+                  role="switch"
+                  aria-checked={p.id === active}
+                  disabled={busy}
+                  title={
+                    p.id === active
+                      ? "Đang áp dụng cho Claude Code"
+                      : "Bật để áp dụng provider này cho Claude Code"
+                  }
+                  onClick={() => {
+                    setSelected(p.id);
+                    if (p.id !== active) applyProvider(p);
+                  }}
+                />
+              </div>
+            ))}
+            {providers.length === 0 && loaded && (
+              <div className="prov-host" style={{ padding: "8px 6px", whiteSpace: "normal" }}>
+                Chưa có provider nào.
+              </div>
+            )}
+          </div>
+
+          <button className="btn" onClick={add}>
+            + Thêm provider
+          </button>
+        </aside>
+
+        <main className="main">
+          {current ? (
+            <ProviderForm
+              p={current}
+              isActive={current.id === active}
+              fetching={fetchingId === current.id}
+              onPatch={(patch) => update(current.id, patch)}
+              onFetch={() => fetchModels(current)}
+              onRemove={() => remove(current)}
+            />
+          ) : (
+            <div className="empty">
+              <div>
+                <div className="big">🔑</div>
+                <h2>Chưa có provider</h2>
+                <p>Thêm một provider rồi dán API key, base URL và bấm “Lấy model”.</p>
+                <button className="btn primary" onClick={add}>
+                  + Thêm provider
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="footer">
+            {notice ? (
+              <span className="notice" title={notice}>
+                {notice}
+              </span>
+            ) : (
+              <span className="path" title={settingsPath}>
+                {settingsPath || "~/.claude/settings.json"}
+              </span>
+            )}
+            <div className="spacer" />
+            <button
+              className="btn small"
+              onClick={() => invoke("open_settings_folder").catch(() => {})}
+              title="Mở thư mục chứa settings.json"
+            >
+              Mở thư mục
+            </button>
+            <div className="autostart">
+              <span>Khởi động cùng Windows</span>
+              <button
+                className={`switch${autostart ? " on" : ""}`}
+                role="switch"
+                aria-checked={autostart}
+                title="Tự chạy apikey khi đăng nhập Windows"
+                onClick={toggleAutostart}
+              />
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,728 @@
+@import "tailwindcss";
+
+/* Neumorphism (Soft UI) — cùng bảng màu với app AI_EDIT_VIDEO/APP */
+@theme {
+  --font-sans: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, ui-monospace, monospace;
+}
+
+:root {
+  --neu-bg: #e0e5ec;
+  --neu-dark: #a3b1c6;
+  --neu-light: #ffffff;
+  --ink: #2d3748;
+  --muted: #718096;
+  --accent: #3b82f6;
+  --ok: #2f9e6a;
+  --err: #d9534f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/* #root là cột: thanh tiêu đề tự vẽ ở trên, phần thân co giãn bên dưới */
+#root {
+  display: flex;
+  flex-direction: column;
+}
+
+body {
+  margin: 0;
+  background: var(--neu-bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: #c3cddb;
+  border-radius: 999px;
+  border: 3px solid var(--neu-bg);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ── khung chung ─────────────────────────────────────────────── */
+
+.app {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── thanh tiêu đề tự vẽ (window không viền) ─────────────────── */
+
+.titlebar {
+  flex: 0 0 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px 0 14px;
+  user-select: none;
+}
+
+.tb-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.tb-brand img {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  pointer-events: none;
+  box-shadow: 3px 3px 7px var(--neu-dark), -2px -2px 6px var(--neu-light);
+}
+
+.tb-title {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+}
+
+.tb-spacer {
+  flex: 1;
+  align-self: stretch;
+}
+
+.tb-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Nút tròn nổi — cùng kiểu nút cửa sổ của app autotrans */
+.neu-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: var(--neu-bg);
+  color: #4a5568;
+  box-shadow: 3px 3px 6px var(--neu-dark), -3px -3px 6px var(--neu-light);
+  cursor: pointer;
+  transition: box-shadow 0.15s, color 0.15s;
+}
+
+.neu-icon:hover {
+  color: var(--ink);
+}
+
+.neu-icon:active {
+  box-shadow: inset 2px 2px 4px var(--neu-dark), inset -2px -2px 4px var(--neu-light);
+}
+
+.neu-icon.is-close:hover {
+  color: #dc2626;
+}
+
+/* ── khung chung ─────────────────────────────────────────────── */
+
+.shell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  padding: 2px 18px 18px;
+  gap: 16px;
+}
+
+.neu-out {
+  background: var(--neu-bg);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 24px;
+  box-shadow: 7px 7px 16px var(--neu-dark), -7px -7px 16px var(--neu-light);
+}
+
+.neu-in {
+  background: var(--neu-bg);
+  box-shadow: inset 3px 3px 7px var(--neu-dark), inset -3px -3px 7px var(--neu-light);
+}
+
+/* ── rail ────────────────────────────────────────────────────── */
+
+.rail {
+  width: 300px;
+  flex: 0 0 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 22px;
+  background: var(--neu-bg);
+  box-shadow: 7px 7px 16px var(--neu-dark), -7px -7px 16px var(--neu-light);
+}
+
+.rail-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 2px 2px;
+}
+
+.rail-head h2 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: -0.1px;
+}
+
+.rail-head .count {
+  margin-left: auto;
+  min-width: 22px;
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--muted);
+  background: rgba(163, 177, 198, 0.22);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+/* Padding + margin âm: chừa chỗ cho đổ bóng của thẻ provider mà không đổi bề rộng */
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 10px 9px 8px;
+  margin: 0 -8px -6px;
+}
+
+.prov {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 14px;
+  padding: 8px 10px 8px 12px;
+  background: var(--neu-bg);
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: 3px 3px 7px var(--neu-dark), -3px -3px 7px var(--neu-light);
+  transition: box-shadow 0.15s;
+}
+
+.prov.sel {
+  box-shadow: inset 3px 3px 7px var(--neu-dark), inset -3px -3px 7px var(--neu-light);
+}
+
+.prov-pick {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.prov-name {
+  display: block;
+  font-weight: 700;
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prov-host {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* công tắc bật provider (chỉ một cái bật được) */
+.switch {
+  position: relative;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--neu-bg);
+  box-shadow: inset 2px 2px 4px var(--neu-dark), inset -2px -2px 4px var(--neu-light);
+  cursor: pointer;
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #c3cddb;
+  box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform 0.16s, background 0.16s;
+}
+
+.switch.on::after {
+  transform: translateX(16px);
+  background: var(--accent);
+}
+
+.switch:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.pill {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--ok);
+  background: rgba(47, 158, 106, 0.12);
+  border-radius: 999px;
+  padding: 2px 7px;
+}
+
+/* ── main ────────────────────────────────────────────────────── */
+
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 2px;
+}
+
+/* Khung provider là một hốc lõm (inset) để nội dung bên trong nổi lên */
+.card {
+  border-radius: 22px;
+  padding: 16px 18px 14px;
+  background: var(--neu-bg);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: inset 6px 6px 14px var(--neu-dark), inset -6px -6px 14px var(--neu-light);
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.card-head h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.card-head p {
+  margin: 1px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* Tên provider và Base URL nằm chung một hàng */
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.field + .field {
+  margin-top: 12px;
+}
+
+.grid2 .field + .field {
+  margin-top: 0;
+}
+
+.label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.2px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.label .hint {
+  font-weight: 500;
+  color: #93a1b5;
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.inp {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: var(--neu-bg);
+  color: var(--ink);
+  border-radius: 11px;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: inset 3px 3px 7px var(--neu-dark), inset -3px -3px 7px var(--neu-light);
+  transition: box-shadow 0.15s;
+}
+
+.inp::placeholder {
+  color: #9aa7b8;
+  font-weight: 500;
+}
+
+.inp:focus {
+  box-shadow: inset 3px 3px 7px var(--neu-dark), inset -3px -3px 7px var(--neu-light),
+    0 0 0 3px rgba(59, 130, 246, 0.22);
+}
+
+.inp.mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+select.inp {
+  appearance: none;
+  padding-right: 30px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1l5 5 5-5' fill='none' stroke='%23718096' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+}
+
+/* ── nút ─────────────────────────────────────────────────────── */
+
+.btn {
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--neu-bg);
+  cursor: pointer;
+  box-shadow: 4px 4px 9px var(--neu-dark), -4px -4px 9px var(--neu-light);
+  transition: transform 0.12s, box-shadow 0.12s, opacity 0.12s;
+  white-space: nowrap;
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 5px 5px 11px var(--neu-dark), -5px -5px 11px var(--neu-light);
+}
+
+.btn:active:not(:disabled) {
+  transform: none;
+  box-shadow: inset 3px 3px 6px var(--neu-dark), inset -3px -3px 6px var(--neu-light);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.btn.primary {
+  color: #fff;
+  background: linear-gradient(135deg, #3b82f6, #4f7cf7);
+  border-color: rgba(255, 255, 255, 0.35);
+  box-shadow: 5px 5px 13px rgba(59, 130, 246, 0.38), -3px -3px 8px var(--neu-light);
+}
+
+.btn.primary:hover:not(:disabled) {
+  box-shadow: 6px 6px 16px rgba(59, 130, 246, 0.45), -3px -3px 8px var(--neu-light);
+}
+
+/* Nút xoá: khối nổi, nền đỏ mờ dần sang trong suốt */
+.btn.danger {
+  color: #b8332f;
+  font-weight: 800;
+  border-color: rgba(255, 255, 255, 0.75);
+  background:
+    linear-gradient(
+      135deg,
+      rgba(217, 72, 68, 0.28) 0%,
+      rgba(217, 72, 68, 0.1) 52%,
+      rgba(217, 72, 68, 0) 100%
+    ),
+    var(--neu-bg);
+  box-shadow: 3px 3px 8px var(--neu-dark), -3px -3px 8px var(--neu-light);
+}
+
+.btn.danger:hover:not(:disabled) {
+  color: #9e2a27;
+  background:
+    linear-gradient(
+      135deg,
+      rgba(217, 72, 68, 0.44) 0%,
+      rgba(217, 72, 68, 0.16) 55%,
+      rgba(217, 72, 68, 0) 100%
+    ),
+    var(--neu-bg);
+  box-shadow: 4px 4px 11px rgba(217, 72, 68, 0.3), -3px -3px 8px var(--neu-light);
+}
+
+.btn.ghost {
+  box-shadow: none;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.btn.ghost:hover:not(:disabled) {
+  box-shadow: none;
+  color: var(--err);
+  transform: none;
+}
+
+.btn.small {
+  padding: 5px 10px;
+  font-size: 11px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.row.end {
+  justify-content: flex-end;
+}
+
+.note {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* ── model slots ─────────────────────────────────────────────── */
+
+.slots {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* Mỗi model một hàng: nhãn bên trái, ô chọn model bên phải */
+.slot {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  border-radius: 14px;
+  padding: 8px 12px;
+  background: var(--neu-bg);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow: 3px 3px 7px var(--neu-dark), -3px -3px 7px var(--neu-light);
+}
+
+.slot .slot-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.slot .slot-title b {
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.slot .slot-title span {
+  font-size: 9.5px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── footer / status ─────────────────────────────────────────── */
+
+.footer {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: 16px;
+  background: var(--neu-bg);
+  box-shadow: inset 3px 3px 7px var(--neu-dark), inset -3px -3px 7px var(--neu-light);
+}
+
+/* Công tắc khởi động cùng Windows, nằm bên phải nút mở thư mục settings */
+.autostart {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.footer .path {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* ── empty / lỗi ở thanh dưới ────────────────────────────────── */
+
+.empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  border-radius: 24px;
+  background: var(--neu-bg);
+  box-shadow: inset 6px 6px 14px var(--neu-dark), inset -6px -6px 14px var(--neu-light);
+  padding: 28px;
+}
+
+/* Giới hạn bề rộng để câu mô tả xuống dòng thay vì kéo giãn grid item ra ngoài panel */
+.empty > div {
+  width: 100%;
+  max-width: 460px;
+}
+
+.empty .big {
+  font-size: 40px;
+  margin-bottom: 10px;
+}
+
+.empty h2 {
+  margin: 0 0 6px;
+  font-size: 17px;
+}
+
+.empty p {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+/* Lỗi hiện tại chỗ ở thanh dưới, một dòng, dài quá thì cắt và xem đầy đủ bằng tooltip */
+.footer .notice {
+  flex: 1;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #a33a37;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spin {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 7px;
+  border-radius: 50%;
+  border: 2px solid rgba(45, 55, 72, 0.25);
+  border-top-color: var(--ink);
+  animation: spin 0.7s linear infinite;
+  vertical-align: -1px;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Ô API key có nút mắt để xem đầy đủ */
+.key-wrap {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.key-wrap .inp {
+  padding-right: 34px;
+}
+
+.eye {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 25px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.eye:hover {
+  color: var(--ink);
+  background: rgba(163, 177, 198, 0.25);
+}
