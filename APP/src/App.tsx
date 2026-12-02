@@ -149,10 +149,7 @@ function ProviderForm(props: {
   return (
     <div className="card">
       <div className="card-head">
-        <div>
-          <h2>{p.name.trim() || "Provider chưa đặt tên"}</h2>
-          <p>{hostOf(p.base_url)}</p>
-        </div>
+        <h2>{p.name.trim() || "Provider chưa đặt tên"}</h2>
         {props.isActive && <span className="pill">Đang dùng</span>}
         <div className="spacer" />
         <button className="btn danger small" onClick={props.onRemove} title="Xoá provider">
@@ -467,7 +464,9 @@ export default function App() {
             {providers.map((p) => (
               <div
                 key={p.id}
-                className={`prov${p.id === selected ? " sel" : ""}`}
+                className={`prov${p.id === selected ? " sel" : ""}${
+                  p.id === active ? " act" : ""
+                }`}
                 role="button"
                 tabIndex={0}
                 onClick={() => setSelected(p.id)}
@@ -504,7 +503,7 @@ export default function App() {
           </div>
 
           <button className="btn" onClick={add}>
-            + Thêm provider
+            + Thêm nhà cung cấp
           </button>
         </aside>
 
@@ -525,7 +524,7 @@ export default function App() {
                 <h2>Chưa có provider</h2>
                 <p>Thêm một provider rồi dán API key, base URL và bấm “Lấy model”.</p>
                 <button className="btn primary" onClick={add}>
-                  + Thêm provider
+                  + Thêm nhà cung cấp
                 </button>
               </div>
             </div>

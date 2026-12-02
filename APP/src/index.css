@@ -233,8 +233,41 @@ select {
   transition: box-shadow 0.15s;
 }
 
+/* Hàng đang chọn: lún xuống, nền vàng mờ dần từ trái sang phải.
+   Viền dùng quầng 3px trong suốt giống ô nhập lúc đang gõ, thay cho nét 1px. */
 .prov.sel {
-  box-shadow: inset 3px 3px 7px var(--neu-dark), inset -3px -3px 7px var(--neu-light);
+  border-color: transparent;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(255, 198, 41, 0.46) 0%,
+      rgba(255, 198, 41, 0.22) 55%,
+      rgba(255, 198, 41, 0) 100%
+    ),
+    var(--neu-bg);
+  box-shadow: inset 3px 3px 7px var(--neu-dark), inset -3px -3px 7px var(--neu-light),
+    0 0 0 3px rgba(232, 170, 24, 0.28);
+}
+
+/* Hàng đang dùng cho Claude Code: xanh lá, đè lên màu vàng của hàng đang chọn */
+.prov.act {
+  border-color: transparent;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(47, 158, 106, 0.38) 0%,
+      rgba(47, 158, 106, 0.17) 55%,
+      rgba(47, 158, 106, 0) 100%
+    ),
+    var(--neu-bg);
+  box-shadow: 3px 3px 7px var(--neu-dark), -3px -3px 7px var(--neu-light),
+    0 0 0 3px rgba(47, 158, 106, 0.26);
+}
+
+/* Hàng vừa đang chọn vừa đang dùng: giữ kiểu lún, quầng xanh lá */
+.prov.sel.act {
+  box-shadow: inset 3px 3px 7px var(--neu-dark), inset -3px -3px 7px var(--neu-light),
+    0 0 0 3px rgba(47, 158, 106, 0.26);
 }
 
 .prov-pick {
@@ -298,7 +331,7 @@ select {
 
 .switch.on::after {
   transform: translateX(16px);
-  background: var(--accent);
+  background: var(--ok);
 }
 
 .switch:disabled {
