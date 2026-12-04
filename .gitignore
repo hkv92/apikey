@@ -19,6 +19,7 @@ node_modules/
 
 # File test thu cong (clip, log, ket qua), chi giu o may
 TOOLS/test_thu_cong/
+TEST/
 
 # Repo mau tai ve de tham khao
 REPO/

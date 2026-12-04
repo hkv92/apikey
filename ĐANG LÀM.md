@@ -11,3 +11,6 @@ Bộ não      1432
 autoVideo	1434
 soghichu    1436
 aieditvideo 1438
+apikey      1440
+researchYT  1442
+taivideo    không có
