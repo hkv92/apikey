@@ -21,6 +21,17 @@ function hostOf(url: string): string {
   return url.trim().replace(/^https?:\/\//, "").replace(/\/+$/, "") || "chưa có URL";
 }
 
+/** Bỏ model trùng (không phân biệt hoa thường) để dropdown hiện đúng số model thật. */
+function uniqueModels(list: string[]): string[] {
+  const seen = new Set<string>();
+  return list.filter((m) => {
+    const k = m.trim().toLowerCase();
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
 /** Chọn model khớp nhất trong danh sách vừa lấy. Danh sách đã xếp Claude lên đầu. */
 function pick(models: string[], kind: string): string {
   const hits = models.filter((m) => m.toLowerCase().includes(kind));
@@ -319,12 +330,17 @@ export default function App() {
   const [autostart, setAutostart] = useState(true);
   /** Lỗi gần nhất, hiện ngay trên thanh dưới cùng thay vì bật popup. */
   const [notice, setNotice] = useState<string | null>(null);
+  /** Provider đang chờ xác nhận xoá; null = không hiện hộp thoại. */
+  const [pendingRemove, setPendingRemove] = useState<Provider | null>(null);
+  /** Provider đang được kéo và provider đang bị rê chuột lên, để vẽ vạch báo vị trí thả. */
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
   const firstSave = useRef(true);
 
   useEffect(() => {
     invoke<Snapshot>("load_state")
       .then((s) => {
-        setProviders(s.providers);
+        setProviders(s.providers.map((p) => ({ ...p, models: uniqueModels(p.models) })));
         setActive(s.active);
         setSettingsPath(s.settings_path);
         setSelected(s.active ?? s.providers[0]?.id ?? null);
@@ -343,7 +359,7 @@ export default function App() {
     listen("state-changed", () => {
       invoke<Snapshot>("load_state")
         .then((s) => {
-          setProviders(s.providers);
+          setProviders(s.providers.map((p) => ({ ...p, models: uniqueModels(p.models) })));
           setActive(s.active);
         })
         .catch(() => {});
@@ -399,11 +415,31 @@ export default function App() {
   };
 
   const remove = (p: Provider) => {
-    const label = p.name.trim() || hostOf(p.base_url);
-    if (!window.confirm(`Xoá provider "${label}"?`)) return;
+    setPendingRemove(p);
+  };
+
+  const confirmRemove = () => {
+    const p = pendingRemove;
+    if (!p) return;
     const next = providers.filter((x) => x.id !== p.id);
     setProviders(next);
     if (selected === p.id) setSelected(next[0]?.id ?? null);
+    setPendingRemove(null);
+  };
+
+  /** Kéo provider `fromId` tới vị trí của `toId`. Thứ tự này cũng là thứ tự trong menu tray
+   *  vì danh sách được tự lưu và tray dựng lại theo đúng thứ tự đã lưu. */
+  const reorder = (fromId: string, toId: string) => {
+    if (fromId === toId) return;
+    setProviders((list) => {
+      const from = list.findIndex((x) => x.id === fromId);
+      const to = list.findIndex((x) => x.id === toId);
+      if (from < 0 || to < 0) return list;
+      const next = [...list];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
   };
 
   const duplicate = (p: Provider) => {
@@ -415,10 +451,13 @@ export default function App() {
   const fetchModels = async (p: Provider) => {
     setFetchingId(p.id);
     try {
-      const models = await invoke<string[]>("fetch_models", {
-        baseUrl: p.base_url,
-        apiKey: p.key,
-      });
+      const models = uniqueModels(
+        await invoke<string[]>("fetch_models", {
+          baseUrl: p.base_url,
+          apiKey: p.key,
+        })
+      );
+      // Danh sách vừa lấy thay hẳn danh sách cũ, không giữ lại model đã lưu trước đó.
       const patch: Partial<Provider> = { models };
       const sonnet = p.sonnet || pick(models, "sonnet") || models[0] || "";
       const opus = p.opus || pick(models, "opus") || sonnet;
@@ -476,7 +515,31 @@ export default function App() {
                 key={p.id}
                 className={`prov${p.id === selected ? " sel" : ""}${
                   p.id === active ? " act" : ""
+                }${p.id === dragId ? " dragging" : ""}${
+                  dragId && p.id === overId && p.id !== dragId ? " over" : ""
                 }`}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", p.id);
+                  setDragId(p.id);
+                }}
+                onDragOver={(e) => {
+                  if (!dragId) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                  if (overId !== p.id) setOverId(p.id);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragId) reorder(dragId, p.id);
+                  setDragId(null);
+                  setOverId(null);
+                }}
+                onDragEnd={() => {
+                  setDragId(null);
+                  setOverId(null);
+                }}
                 role="button"
                 tabIndex={0}
                 onClick={() => setSelected(p.id)}
@@ -598,6 +661,26 @@ export default function App() {
           </div>
         </main>
       </div>
+
+      {pendingRemove && (
+        <div className="modal-backdrop" onClick={() => setPendingRemove(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>Xoá nhà cung cấp?</h3>
+            <p>
+              “{pendingRemove.name.trim() || hostOf(pendingRemove.base_url)}” sẽ bị xoá khỏi danh
+              sách. Cấu hình đang áp dụng cho Claude Code vẫn giữ nguyên.
+            </p>
+            <div className="row end">
+              <button className="btn small" onClick={() => setPendingRemove(null)}>
+                Huỷ
+              </button>
+              <button className="btn danger small" onClick={confirmRemove}>
+                Xoá
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

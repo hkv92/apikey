@@ -43,4 +43,3 @@ if %ERRORLEVEL% EQU 0 (
 echo.
 echo [3/3] Hoan tat.
 echo.
-pause

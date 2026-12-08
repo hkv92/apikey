@@ -55,4 +55,3 @@ if %ERRORLEVEL% EQU 0 (
 echo.
 echo [4/4] Hoan tat.
 echo.
-pause
