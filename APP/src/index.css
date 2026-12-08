@@ -264,8 +264,16 @@ select {
     0 0 0 3px rgba(47, 158, 106, 0.26);
 }
 
-/* Hàng vừa đang chọn vừa đang dùng: giữ kiểu lún, quầng xanh lá */
+/* Hàng vừa đang chọn vừa đang dùng: nền vàng như đang chọn, viền xanh lá */
 .prov.sel.act {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(255, 198, 41, 0.46) 0%,
+      rgba(255, 198, 41, 0.22) 55%,
+      rgba(255, 198, 41, 0) 100%
+    ),
+    var(--neu-bg);
   box-shadow: inset 3px 3px 7px var(--neu-dark), inset -3px -3px 7px var(--neu-light),
     0 0 0 3px rgba(47, 158, 106, 0.26);
 }
@@ -758,4 +766,44 @@ select.inp {
 .eye:hover {
   color: var(--ink);
   background: rgba(163, 177, 198, 0.25);
+}
+
+/* ── context menu ────────────────────────────────────────────── */
+
+.context-menu {
+  position: fixed;
+  z-index: 9999;
+  min-width: 140px;
+  background: var(--neu-bg);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 10px;
+  padding: 4px;
+  box-shadow: 7px 7px 16px var(--neu-dark), -7px -7px 16px var(--neu-light);
+}
+
+.ctx-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.ctx-item:hover {
+  background: rgba(163, 177, 198, 0.25);
+}
+
+.ctx-item.danger {
+  color: #b8332f;
+}
+
+.ctx-item.danger:hover {
+  background: rgba(217, 72, 68, 0.15);
 }

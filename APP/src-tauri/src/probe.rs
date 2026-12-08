@@ -80,7 +80,7 @@ pub async fn fetch_models(base_url: &str, api_key: &str) -> Result<Vec<String>, 
                         continue;
                     }
                     models.sort_by_key(|m| (rank(m), m.to_lowercase()));
-                    models.dedup();
+                    models.dedup_by(|a, b| a.to_lowercase() == b.to_lowercase());
                     return Ok(models);
                 }
                 errors.push(format!("{} {} — {}", status.as_u16(), url, snippet(&body)));

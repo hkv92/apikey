@@ -142,6 +142,7 @@ function ProviderForm(props: {
   onPatch: (patch: Partial<Provider>) => void;
   onFetch: () => void;
   onRemove: () => void;
+  onDuplicate: () => void;
 }) {
   const { p, onPatch } = props;
   const hasModels = p.models.length > 0;
@@ -152,6 +153,9 @@ function ProviderForm(props: {
         <h2>{p.name.trim() || "Provider chưa đặt tên"}</h2>
         {props.isActive && <span className="pill">Đang dùng</span>}
         <div className="spacer" />
+        <button className="btn small" onClick={props.onDuplicate} title="Nhân bản provider">
+          Nhân bản
+        </button>
         <button className="btn danger small" onClick={props.onRemove} title="Xoá provider">
           Xoá
         </button>
@@ -402,6 +406,12 @@ export default function App() {
     if (selected === p.id) setSelected(next[0]?.id ?? null);
   };
 
+  const duplicate = (p: Provider) => {
+    const copy = { ...p, id: newId(), name: `${p.name} - Bản sao` };
+    setProviders((list) => [...list, copy]);
+    setSelected(copy.id);
+  };
+
   const fetchModels = async (p: Provider) => {
     setFetchingId(p.id);
     try {
@@ -473,6 +483,32 @@ export default function App() {
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") setSelected(p.id);
                 }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setSelected(p.id);
+                  const menu = document.createElement("div");
+                  menu.className = "context-menu";
+                  menu.style.left = `${e.clientX}px`;
+                  menu.style.top = `${e.clientY}px`;
+                  menu.innerHTML = `
+                    <button class="ctx-item" data-action="duplicate">Nhân bản</button>
+                    <button class="ctx-item danger" data-action="remove">Xoá</button>
+                  `;
+                  document.body.appendChild(menu);
+
+                  const handleClick = (ev: MouseEvent) => {
+                    const target = ev.target as HTMLElement;
+                    if (target.classList.contains("ctx-item")) {
+                      const action = target.getAttribute("data-action");
+                      if (action === "duplicate") duplicate(p);
+                      if (action === "remove") remove(p);
+                    }
+                    menu.remove();
+                    document.removeEventListener("click", handleClick);
+                  };
+
+                  setTimeout(() => document.addEventListener("click", handleClick), 0);
+                }}
               >
                 <button className="prov-pick" onClick={() => setSelected(p.id)}>
                   <span className="prov-name">{p.name.trim() || "Chưa đặt tên"}</span>
@@ -516,6 +552,7 @@ export default function App() {
               onPatch={(patch) => update(current.id, patch)}
               onFetch={() => fetchModels(current)}
               onRemove={() => remove(current)}
+              onDuplicate={() => duplicate(current)}
             />
           ) : (
             <div className="empty">
