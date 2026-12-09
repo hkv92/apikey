@@ -32,10 +32,35 @@ function uniqueModels(list: string[]): string[] {
   });
 }
 
-/** Chọn model khớp nhất trong danh sách vừa lấy. Danh sách đã xếp Claude lên đầu. */
-function pick(models: string[], kind: string): string {
-  const hits = models.filter((m) => m.toLowerCase().includes(kind));
-  return hits.length ? hits[hits.length - 1] : "";
+/** Tách các cụm số trong tên model để so sánh phiên bản: 4-5 < 5. */
+function versionKey(name: string): number[] {
+  return (name.match(/\d+/g) ?? []).map(Number);
+}
+
+function isNewer(a: string, b: string): boolean {
+  const x = versionKey(a);
+  const y = versionKey(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const diff = (x[i] ?? 0) - (y[i] ?? 0);
+    if (diff !== 0) return diff > 0;
+  }
+  return a.localeCompare(b) > 0;
+}
+
+/**
+ * Model mới nhất thuộc họ ưu tiên đầu tiên có trong danh sách. Không có họ nào
+ * (nhà cung cấp thiếu model) thì lấy model mới nhất còn lại — tức model gần nhất.
+ */
+function pickNewest(models: string[], families: string[]): string {
+  for (const family of families) {
+    const hits = models.filter((m) =>
+      m.toLowerCase().split(/[^a-z0-9]+/).includes(family)
+    );
+    if (hits.length) {
+      return hits.reduce((best, m) => (isNewer(m, best) ? m : best));
+    }
+  }
+  return models.reduce((best, m) => (isNewer(m, best) ? m : best), models[0] ?? "");
 }
 
 function emptyProvider(): Provider {
@@ -458,14 +483,17 @@ export default function App() {
         })
       );
       // Danh sách vừa lấy thay hẳn danh sách cũ, không giữ lại model đã lưu trước đó.
-      const patch: Partial<Provider> = { models };
-      const sonnet = p.sonnet || pick(models, "sonnet") || models[0] || "";
-      const opus = p.opus || pick(models, "opus") || sonnet;
-      if (!p.sonnet) patch.sonnet = sonnet;
-      if (!p.opus) patch.opus = opus;
-      if (!p.haiku) patch.haiku = pick(models, "haiku") || sonnet;
-      if (!p.fable) patch.fable = pick(models, "fable") || opus;
-      if (!p.model) patch.model = sonnet;
+      // Mỗi ô tự điền lại model mới nhất của đúng họ; thiếu họ đó thì lấy model gần nhất.
+      const sonnet = pickNewest(models, ["sonnet"]);
+      const opus = pickNewest(models, ["opus", "sonnet"]);
+      const patch: Partial<Provider> = {
+        models,
+        sonnet,
+        opus,
+        haiku: pickNewest(models, ["haiku", "sonnet"]),
+        fable: pickNewest(models, ["fable", "sonnet", "opus"]),
+        model: sonnet,
+      };
       update(p.id, patch);
     } catch (e) {
       setNotice(String(e));

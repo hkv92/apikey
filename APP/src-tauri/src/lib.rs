@@ -10,6 +10,9 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 
+/// Tham số gắn vào mục khởi động cùng Windows: app chạy thẳng xuống tray, không mở cửa sổ.
+const HIDDEN_ARG: &str = "--hidden";
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Provider {
     #[serde(default)]
@@ -226,14 +229,19 @@ fn open_settings_folder(state: State<'_, AppState>) -> Result<(), String> {
 
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            // Lần chạy ẩn (khởi động cùng Windows) không được làm bật cửa sổ đang ẩn.
+            if args.iter().any(|arg| arg == HIDDEN_ARG) {
+                return;
+            }
             show_main(app);
         }))
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            None,
+            Some(vec![HIDDEN_ARG]),
         ))
         .setup(|app| {
+            let started_hidden = std::env::args().any(|arg| arg == HIDDEN_ARG);
             let config_dir = app.path().app_config_dir()?;
             std::fs::create_dir_all(&config_dir)?;
             let store_path = config_dir.join("providers.json");
@@ -258,7 +266,24 @@ pub fn run() {
                 }
             }
 
+            // Bản cũ đăng ký khởi động cùng Windows không kèm tham số ẩn; ghi lại để lần
+            // khởi động sau app không bật cửa sổ. Chỉ làm ở bản release, tránh đẩy đường
+            // dẫn exe của bản dev vào registry.
+            #[cfg(not(debug_assertions))]
+            if autostart {
+                let manager = app.autolaunch();
+                if manager.is_enabled().unwrap_or(false) {
+                    if let Err(e) = manager.enable() {
+                        eprintln!("apikey: ghi lại mục khởi động cùng Windows lỗi: {e}");
+                    }
+                }
+            }
+
             tray::create(app.handle(), &providers, loaded.active.as_deref())?;
+
+            if !started_hidden {
+                show_main(app.handle());
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
