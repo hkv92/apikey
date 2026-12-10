@@ -280,40 +280,40 @@ function ProviderForm(props: {
         <KeyInput value={p.key} onChange={(v) => onPatch({ key: v })} />
       </div>
 
-      <div className="field">
-        <label className="label">PAT (không bắt buộc)</label>
-        <div className="pat-row">
+      <div className="grid2" style={{ marginTop: 12 }}>
+        <div className="field">
+          <label className="label">PAT (không bắt buộc)</label>
           <KeyInput
             value={p.pat}
             onChange={(v) => onPatch({ pat: v })}
             placeholder="pat-..."
           />
-          <label className="interval" title="Số giây giữa hai lần kiểm tra">
-            <input
-              className="inp mono"
-              type="number"
-              min={1}
-              max={3600}
-              step={1}
-              value={p.usage_interval_secs ?? 5}
-              onChange={(e) => {
-                const raw = e.target.value;
-                const n = Math.floor(Number(raw));
-                onPatch({
-                  usage_interval_secs:
-                    raw === "" || !Number.isFinite(n)
-                      ? 5
-                      : Math.min(3600, Math.max(1, n)),
-                });
-              }}
-            />
-            <span>giây</span>
-          </label>
         </div>
-        <span className="note">
-          Chỉ provider có API quản lý (ví dụ Vilao) mới dùng được — dùng để hiện số dư và request
-          cuối dưới tên provider.
-        </span>
+        <div className="field">
+          <label className="label">Chu kỳ kiểm tra (giây)</label>
+          <input
+            className="inp mono"
+            type="number"
+            min={1}
+            max={3600}
+            step={1}
+            value={p.usage_interval_secs ?? 5}
+            onChange={(e) => {
+              const raw = e.target.value;
+              const n = Math.floor(Number(raw));
+              onPatch({
+                usage_interval_secs:
+                  raw === "" || !Number.isFinite(n)
+                    ? 5
+                    : Math.min(3600, Math.max(1, n)),
+              });
+            }}
+          />
+        </div>
+      </div>
+      <div className="note" style={{ marginTop: 6 }}>
+        Chỉ provider có API quản lý (ví dụ Vilao) mới dùng được — dùng để hiện số dư và request
+        cuối dưới tên provider.
       </div>
 
       <div className="row end" style={{ marginTop: 10 }}>

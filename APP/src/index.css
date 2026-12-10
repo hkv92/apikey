@@ -768,32 +768,6 @@ select.inp {
   padding-right: 34px;
 }
 
-/* PAT và chu kỳ kiểm tra nằm cùng một hàng */
-.pat-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.pat-row .key-wrap {
-  flex: 1;
-  min-width: 0;
-}
-
-.interval {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 0 0 auto;
-  font-size: 11.5px;
-  color: var(--muted);
-}
-
-.interval .inp {
-  width: 62px;
-  text-align: center;
-}
-
 .eye {
   position: absolute;
   right: 4px;
