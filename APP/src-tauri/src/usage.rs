@@ -24,7 +24,6 @@ pub struct UsageLast {
 
 #[derive(Clone, Debug, Serialize)]
 pub struct UsageSummary {
-    /// Chỉ có khi hỏi nhịp chậm; nhịp nhanh trả `None` để UI giữ số cũ.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub balance: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -87,7 +86,7 @@ fn first_record(body: &Value) -> Option<UsageLast> {
     })
 }
 
-pub async fn fetch_usage(base_url: &str, pat: &str, deep: bool) -> Result<UsageSummary, String> {
+pub async fn fetch_usage(base_url: &str, pat: &str) -> Result<UsageSummary, String> {
     let root = api_root(base_url);
     if root.is_empty() {
         return Err("Chưa nhập Base URL".into());
@@ -102,20 +101,16 @@ pub async fn fetch_usage(base_url: &str, pat: &str, deep: bool) -> Result<UsageS
         .build()
         .map_err(|e| format!("Không tạo được HTTP client: {e}"))?;
 
-    // Số dư đổi chậm nên chỉ hỏi ở nhịp chậm; lỗi số dư không làm mất request cuối.
-    let balance = if deep {
-        match get_json(&client, &format!("{root}/api/v2/account/balance"), pat).await {
-            Ok(body) => body
-                .get("data")
-                .and_then(|d| d.get("balance"))
-                .and_then(Value::as_f64),
-            Err(e) => {
-                eprintln!("apikey: đọc số dư lỗi: {e}");
-                None
-            }
+    // Số dư và request cuối lấy cùng một nhịp; lỗi số dư không làm mất request cuối.
+    let balance = match get_json(&client, &format!("{root}/api/v2/account/balance"), pat).await {
+        Ok(body) => body
+            .get("data")
+            .and_then(|d| d.get("balance"))
+            .and_then(Value::as_f64),
+        Err(e) => {
+            eprintln!("apikey: đọc số dư lỗi: {e}");
+            None
         }
-    } else {
-        None
     };
 
     let body = get_json(

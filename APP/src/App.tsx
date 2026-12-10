@@ -123,6 +123,7 @@ function emptyProvider(): Provider {
     pat: "",
     usage_balance: null,
     usage_last: null,
+    usage_interval_secs: 5,
     base_url: "",
     model: "",
     sonnet: "",
@@ -281,11 +282,34 @@ function ProviderForm(props: {
 
       <div className="field">
         <label className="label">PAT (không bắt buộc)</label>
-        <KeyInput
-          value={p.pat}
-          onChange={(v) => onPatch({ pat: v })}
-          placeholder="pat-..."
-        />
+        <div className="pat-row">
+          <KeyInput
+            value={p.pat}
+            onChange={(v) => onPatch({ pat: v })}
+            placeholder="pat-..."
+          />
+          <label className="interval" title="Số giây giữa hai lần kiểm tra">
+            <input
+              className="inp mono"
+              type="number"
+              min={1}
+              max={3600}
+              step={1}
+              value={p.usage_interval_secs ?? 5}
+              onChange={(e) => {
+                const raw = e.target.value;
+                const n = Math.floor(Number(raw));
+                onPatch({
+                  usage_interval_secs:
+                    raw === "" || !Number.isFinite(n)
+                      ? 5
+                      : Math.min(3600, Math.max(1, n)),
+                });
+              }}
+            />
+            <span>giây</span>
+          </label>
+        </div>
         <span className="note">
           Chỉ provider có API quản lý (ví dụ Vilao) mới dùng được — dùng để hiện số dư và request
           cuối dưới tên provider.
@@ -492,63 +516,72 @@ export default function App() {
     };
   }, []);
 
-  // Chỉ provider đang dùng mới cập nhật mỗi giây. Provider khác giữ nguyên số cũ
-  // (đã lưu trong providers.json) nên mở lại app vẫn thấy.
+  const activeInterval =
+    providers.find((p) => p.id === active)?.usage_interval_secs ?? 5;
+
+  // Chỉ provider đang dùng mới gọi. Số dư và request cuối lấy cùng một lần,
+  // cách nhau đúng số giây đã đặt. Provider khác giữ nguyên số cũ trong file.
   useEffect(() => {
     if (!loaded) return;
 
     let cancelled = false;
-    let tick = 0;
+    let timer: number | undefined;
     let busy = false;
 
     const run = async () => {
-      if (cancelled || busy) return;
-      // Ẩn xuống tray thì dừng gọi để khỏi tốn request.
-      if (document.visibilityState !== "visible") return;
+      if (cancelled) return;
       const provider = providersRef.current.find((p) => p.id === activeRef.current);
       const pat = provider?.pat.trim() ?? "";
-      if (!provider || !provider.base_url.trim() || !pat.startsWith("pat-")) {
-        return;
-      }
-      busy = true;
-      const deep = tick % 15 === 0;
-      tick += 1;
-      try {
-        const res = await invoke<UsageSummary>("fetch_usage", {
-          baseUrl: provider.base_url,
-          pat,
-          deep,
-        });
-        if (cancelled) return;
+      const seconds = Math.min(
+        3600,
+        Math.max(1, Math.floor(provider?.usage_interval_secs ?? 5))
+      );
 
-        const balance = res.balance ?? provider.usage_balance ?? null;
-        const last = res.last ?? provider.usage_last ?? null;
-        // PAT gắn với tài khoản: mọi provider dùng chung PAT nhận cùng dữ liệu.
-        setProviders((prev) =>
-          prev.map((p) => {
-            if (p.pat.trim() !== pat) return p;
-            const sameBalance = balance === (p.usage_balance ?? null);
-            const sameLast = JSON.stringify(last) === JSON.stringify(p.usage_last ?? null);
-            return sameBalance && sameLast
-              ? p
-              : { ...p, usage_balance: balance, usage_last: last };
-          })
-        );
-      } catch {
-        // Lỗi mạng hoặc PAT hết hạn: giữ số cũ, không làm phiền người dùng.
-      } finally {
-        busy = false;
+      const canPoll =
+        !!provider &&
+        provider.base_url.trim() !== "" &&
+        pat.startsWith("pat-") &&
+        document.visibilityState === "visible" &&
+        !busy;
+
+      if (canPoll && provider) {
+        busy = true;
+        try {
+          const res = await invoke<UsageSummary>("fetch_usage", {
+            baseUrl: provider.base_url,
+            pat,
+          });
+          if (cancelled) return;
+
+          const balance = res.balance ?? provider.usage_balance ?? null;
+          const last = res.last ?? provider.usage_last ?? null;
+          // PAT gắn với tài khoản: mọi provider dùng chung PAT nhận cùng dữ liệu.
+          setProviders((prev) =>
+            prev.map((p) => {
+              if (p.pat.trim() !== pat) return p;
+              const sameBalance = balance === (p.usage_balance ?? null);
+              const sameLast = JSON.stringify(last) === JSON.stringify(p.usage_last ?? null);
+              return sameBalance && sameLast
+                ? p
+                : { ...p, usage_balance: balance, usage_last: last };
+            })
+          );
+        } catch {
+          // Lỗi mạng hoặc PAT hết hạn: giữ số cũ, không làm phiền người dùng.
+        } finally {
+          busy = false;
+        }
       }
+
+      if (!cancelled) timer = window.setTimeout(run, seconds * 1000);
     };
 
-    const first = setTimeout(run, 800);
-    const timer = setInterval(run, 1000);
+    timer = window.setTimeout(run, 800);
     return () => {
       cancelled = true;
-      clearTimeout(first);
-      clearInterval(timer);
+      if (timer !== undefined) clearTimeout(timer);
     };
-  }, [loaded]);
+  }, [loaded, active, activeInterval]);
 
   // Tự lưu danh sách sau khi ngừng gõ, để tray luôn thấy provider mới nhất.
   useEffect(() => {

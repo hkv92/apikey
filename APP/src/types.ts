@@ -7,6 +7,8 @@ export interface Provider {
   /** Dữ liệu đã lấy gần nhất; được lưu để còn hiện sau khi mở lại app. */
   usage_balance?: number | null;
   usage_last?: UsageLast | null;
+  /** Thời gian giữa hai lần kiểm tra số dư và request cuối (giây). */
+  usage_interval_secs: number;
   base_url: string;
   /** ANTHROPIC_MODEL */
   model: string;

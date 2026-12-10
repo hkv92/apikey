@@ -14,6 +14,11 @@ use tauri_plugin_autostart::ManagerExt;
 /// Tham số gắn vào mục khởi động cùng Windows: app chạy thẳng xuống tray, không mở cửa sổ.
 const HIDDEN_ARG: &str = "--hidden";
 
+/// Mặc định kiểm tra số dư và request cuối mỗi 5 giây.
+fn default_usage_interval_secs() -> u64 {
+    5
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Provider {
     #[serde(default)]
@@ -32,6 +37,9 @@ pub struct Provider {
     pub usage_balance: Option<f64>,
     #[serde(default)]
     pub usage_last: Option<usage::UsageLast>,
+    /// Khoảng thời gian kiểm tra số dư và request cuối, tính bằng giây.
+    #[serde(default = "default_usage_interval_secs")]
+    pub usage_interval_secs: u64,
     #[serde(default)]
     pub base_url: String,
     /// ANTHROPIC_MODEL
@@ -216,14 +224,9 @@ async fn fetch_models(base_url: String, api_key: String) -> Result<Vec<String>, 
 
 /// Số dư và request cuối qua API quản lý của provider (hiện hỗ trợ Vilao).
 /// PAT gắn với tài khoản nên provider dùng chung PAT sẽ nhận cùng kết quả.
-/// `deep` = nhịp chậm: hỏi thêm số dư (số dư đổi chậm).
 #[tauri::command]
-async fn fetch_usage(
-    base_url: String,
-    pat: String,
-    deep: bool,
-) -> Result<usage::UsageSummary, String> {
-    usage::fetch_usage(&base_url, &pat, deep).await
+async fn fetch_usage(base_url: String, pat: String) -> Result<usage::UsageSummary, String> {
+    usage::fetch_usage(&base_url, &pat).await
 }
 
 #[tauri::command]
