@@ -36,6 +36,7 @@ pub fn load(path: &Path) -> Loaded {
     };
     for p in &mut data.providers {
         p.key = crypto::decrypt(&p.key);
+        p.pat = crypto::decrypt(&p.pat);
     }
     // active trỏ tới provider đã bị xoá thì bỏ.
     if let Some(id) = &data.active {
@@ -59,6 +60,7 @@ pub fn save(
     let mut stored = providers.to_vec();
     for p in &mut stored {
         p.key = crypto::encrypt(&p.key);
+        p.pat = crypto::encrypt(&p.pat);
     }
     let data = FileData {
         active: active.map(|s| s.to_string()),

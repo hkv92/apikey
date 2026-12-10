@@ -3,6 +3,7 @@ mod probe;
 mod settings;
 mod store;
 mod tray;
+mod usage;
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -22,6 +23,15 @@ pub struct Provider {
     /// Khi lưu xuống đĩa, trường này là blob DPAPI. Khi ra khỏi backend là plaintext.
     #[serde(default)]
     pub key: String,
+    /// Personal Access Token để đọc số dư/lịch sử (chỉ provider hỗ trợ, ví dụ Vilao).
+    /// Cũng được mã hoá DPAPI khi lưu xuống đĩa.
+    #[serde(default)]
+    pub pat: String,
+    /// Số dư và request cuối đã lấy được; giữ nguyên khi mở lại app.
+    #[serde(default)]
+    pub usage_balance: Option<f64>,
+    #[serde(default)]
+    pub usage_last: Option<usage::UsageLast>,
     #[serde(default)]
     pub base_url: String,
     /// ANTHROPIC_MODEL
@@ -204,6 +214,18 @@ async fn fetch_models(base_url: String, api_key: String) -> Result<Vec<String>, 
     probe::fetch_models(&base_url, &api_key).await
 }
 
+/// Số dư và request cuối qua API quản lý của provider (hiện hỗ trợ Vilao).
+/// PAT gắn với tài khoản nên provider dùng chung PAT sẽ nhận cùng kết quả.
+/// `deep` = nhịp chậm: hỏi thêm số dư (số dư đổi chậm).
+#[tauri::command]
+async fn fetch_usage(
+    base_url: String,
+    pat: String,
+    deep: bool,
+) -> Result<usage::UsageSummary, String> {
+    usage::fetch_usage(&base_url, &pat, deep).await
+}
+
 #[tauri::command]
 fn open_settings_folder(state: State<'_, AppState>) -> Result<(), String> {
     let dir = state
@@ -300,6 +322,7 @@ pub fn run() {
             save_state,
             apply_provider,
             fetch_models,
+            fetch_usage,
             open_settings_folder,
             autostart_enabled,
             set_autostart

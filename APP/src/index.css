@@ -320,6 +320,18 @@ select {
   white-space: nowrap;
 }
 
+/* Số dư và request cuối của provider có PAT */
+.prov-usage {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* công tắc bật provider (chỉ một cái bật được) */
 .switch {
   position: relative;

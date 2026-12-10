@@ -118,7 +118,7 @@ fn rank(model: &str) -> u8 {
     }
 }
 
-fn snippet(body: &str) -> String {
+pub(crate) fn snippet(body: &str) -> String {
     let one_line = body.split_whitespace().collect::<Vec<_>>().join(" ");
     let cut: String = one_line.chars().take(240).collect();
     if cut.is_empty() {

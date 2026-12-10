@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import type { Provider, Snapshot } from "./types";
+import type { Provider, Snapshot, UsageSummary } from "./types";
 
 const newId = () => `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -19,6 +19,58 @@ function maskKey(k: string): string {
 
 function hostOf(url: string): string {
   return url.trim().replace(/^https?:\/\//, "").replace(/\/+$/, "") || "chưa có URL";
+}
+
+const vnNumber = new Intl.NumberFormat("vi-VN");
+const vnMoney = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
+const vnMoneySmall = new Intl.NumberFormat("vi-VN", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+function money(v: number): string {
+  return `${vnMoney.format(v)} ₫`;
+}
+
+/** Giá một request: từ 1 ₫ trở lên làm tròn, nhỏ hơn thì giữ 2 số lẻ. */
+function cost(v: number): string {
+  return `${(v >= 1 ? vnMoney : vnMoneySmall).format(v)} ₫`;
+}
+
+function tokens(v: number): string {
+  return vnNumber.format(v);
+}
+
+/** Hai dòng nhỏ dưới tên provider: số dư còn lại và request cuối. */
+function UsageLines(props: { p: Provider }) {
+  const { usage_balance: balance, usage_last: last } = props.p;
+  if (!props.p.pat.trim()) return null;
+  return (
+    <>
+      {balance != null && <span className="prov-usage">Còn {money(balance)}</span>}
+      {last && (
+        <span className="prov-usage">
+          {tokens(last.input_tokens)}↑ / {tokens(last.output_tokens)}↓ · {cost(last.cost)}
+        </span>
+      )}
+    </>
+  );
+}
+
+/**
+ * Giữ số dư/request cuối đang có khi dữ liệu đọc từ đĩa chưa kịp chứa bản mới nhất
+ * (ví dụ lần lưu cuối chưa ghi xong trước khi cửa sổ đóng).
+ */
+function mergeUsage(prev: Provider[], next: Provider[]): Provider[] {
+  return next.map((p) => {
+    const old = prev.find((x) => x.id === p.id);
+    if (!old) return p;
+    return {
+      ...p,
+      usage_balance: p.usage_balance ?? old.usage_balance ?? null,
+      usage_last: p.usage_last ?? old.usage_last ?? null,
+    };
+  });
 }
 
 /** Bỏ model trùng (không phân biệt hoa thường) để dropdown hiện đúng số model thật. */
@@ -68,6 +120,9 @@ function emptyProvider(): Provider {
     id: newId(),
     name: "",
     key: "",
+    pat: "",
+    usage_balance: null,
+    usage_last: null,
     base_url: "",
     model: "",
     sonnet: "",
@@ -79,7 +134,7 @@ function emptyProvider(): Provider {
 }
 
 /** Ô nhập API key: che giữa (chỉ thấy 4 ký tự đầu/cuối), nút mắt để xem đầy đủ. */
-function KeyInput(props: { value: string; onChange: (v: string) => void }) {
+function KeyInput(props: { value: string; onChange: (v: string) => void; placeholder?: string }) {
   const [focus, setFocus] = useState(false);
   const [reveal, setReveal] = useState(false);
   const shown = reveal || focus;
@@ -90,7 +145,7 @@ function KeyInput(props: { value: string; onChange: (v: string) => void }) {
         className="inp mono"
         autoComplete="off"
         spellCheck={false}
-        placeholder="sk-..."
+        placeholder={props.placeholder ?? "sk-..."}
         value={shown ? props.value : maskKey(props.value)}
         readOnly={!shown}
         onFocus={() => setFocus(true)}
@@ -222,6 +277,19 @@ function ProviderForm(props: {
       <div className="field">
         <label className="label">API key</label>
         <KeyInput value={p.key} onChange={(v) => onPatch({ key: v })} />
+      </div>
+
+      <div className="field">
+        <label className="label">PAT (không bắt buộc)</label>
+        <KeyInput
+          value={p.pat}
+          onChange={(v) => onPatch({ pat: v })}
+          placeholder="pat-..."
+        />
+        <span className="note">
+          Chỉ provider có API quản lý (ví dụ Vilao) mới dùng được — dùng để hiện số dư và request
+          cuối dưới tên provider.
+        </span>
       </div>
 
       <div className="row end" style={{ marginTop: 10 }}>
@@ -361,11 +429,21 @@ export default function App() {
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const firstSave = useRef(true);
+  /** Theo dõi snapshot mới nhất mà không khởi tạo lại bộ hẹn giờ mỗi lần gõ. */
+  const providersRef = useRef(providers);
+  const activeRef = useRef(active);
+  providersRef.current = providers;
+  activeRef.current = active;
 
   useEffect(() => {
     invoke<Snapshot>("load_state")
       .then((s) => {
-        setProviders(s.providers.map((p) => ({ ...p, models: uniqueModels(p.models) })));
+        setProviders((prev) =>
+          mergeUsage(
+            prev,
+            s.providers.map((p) => ({ ...p, models: uniqueModels(p.models) }))
+          )
+        );
         setActive(s.active);
         setSettingsPath(s.settings_path);
         setSelected(s.active ?? s.providers[0]?.id ?? null);
@@ -384,7 +462,12 @@ export default function App() {
     listen("state-changed", () => {
       invoke<Snapshot>("load_state")
         .then((s) => {
-          setProviders(s.providers.map((p) => ({ ...p, models: uniqueModels(p.models) })));
+          setProviders((prev) =>
+            mergeUsage(
+              prev,
+              s.providers.map((p) => ({ ...p, models: uniqueModels(p.models) }))
+            )
+          );
           setActive(s.active);
         })
         .catch(() => {});
@@ -408,6 +491,64 @@ export default function App() {
       unlisten?.();
     };
   }, []);
+
+  // Chỉ provider đang dùng mới cập nhật mỗi giây. Provider khác giữ nguyên số cũ
+  // (đã lưu trong providers.json) nên mở lại app vẫn thấy.
+  useEffect(() => {
+    if (!loaded) return;
+
+    let cancelled = false;
+    let tick = 0;
+    let busy = false;
+
+    const run = async () => {
+      if (cancelled || busy) return;
+      // Ẩn xuống tray thì dừng gọi để khỏi tốn request.
+      if (document.visibilityState !== "visible") return;
+      const provider = providersRef.current.find((p) => p.id === activeRef.current);
+      const pat = provider?.pat.trim() ?? "";
+      if (!provider || !provider.base_url.trim() || !pat.startsWith("pat-")) {
+        return;
+      }
+      busy = true;
+      const deep = tick % 15 === 0;
+      tick += 1;
+      try {
+        const res = await invoke<UsageSummary>("fetch_usage", {
+          baseUrl: provider.base_url,
+          pat,
+          deep,
+        });
+        if (cancelled) return;
+
+        const balance = res.balance ?? provider.usage_balance ?? null;
+        const last = res.last ?? provider.usage_last ?? null;
+        // PAT gắn với tài khoản: mọi provider dùng chung PAT nhận cùng dữ liệu.
+        setProviders((prev) =>
+          prev.map((p) => {
+            if (p.pat.trim() !== pat) return p;
+            const sameBalance = balance === (p.usage_balance ?? null);
+            const sameLast = JSON.stringify(last) === JSON.stringify(p.usage_last ?? null);
+            return sameBalance && sameLast
+              ? p
+              : { ...p, usage_balance: balance, usage_last: last };
+          })
+        );
+      } catch {
+        // Lỗi mạng hoặc PAT hết hạn: giữ số cũ, không làm phiền người dùng.
+      } finally {
+        busy = false;
+      }
+    };
+
+    const first = setTimeout(run, 800);
+    const timer = setInterval(run, 1000);
+    return () => {
+      cancelled = true;
+      clearTimeout(first);
+      clearInterval(timer);
+    };
+  }, [loaded]);
 
   // Tự lưu danh sách sau khi ngừng gõ, để tray luôn thấy provider mới nhất.
   useEffect(() => {
@@ -603,7 +744,7 @@ export default function App() {
               >
                 <button className="prov-pick" onClick={() => setSelected(p.id)}>
                   <span className="prov-name">{p.name.trim() || "Chưa đặt tên"}</span>
-                  <span className="prov-host">{hostOf(p.base_url)}</span>
+                  <UsageLines p={p} />
                 </button>
                 <button
                   className={`switch${p.id === active ? " on" : ""}`}
