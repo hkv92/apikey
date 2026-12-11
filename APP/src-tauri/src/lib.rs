@@ -1,4 +1,5 @@
 mod crypto;
+mod float;
 mod probe;
 mod settings;
 mod store;
@@ -64,6 +65,10 @@ pub struct AppState {
     pub active: Mutex<Option<String>>,
     /// Lựa chọn khởi động cùng Windows (mặc định bật ở lần chạy đầu).
     pub autostart: Mutex<bool>,
+    /// Cấu hình cửa sổ nổi hiển thị số dư.
+    pub float: Mutex<float::FloatConfig>,
+    /// Lúc popup nổi hiện gần nhất; `None` = đang ẩn.
+    pub float_shown_at: Mutex<Option<std::time::Instant>>,
     pub settings_path: PathBuf,
     pub store_path: PathBuf,
 }
@@ -107,6 +112,19 @@ pub(crate) fn apply_inner(
     providers: &[Provider],
     id: &str,
 ) -> Result<ApplyResult, String> {
+    // Số dư do backend giữ; danh sách từ giao diện không ghi đè để mốc so sánh không lùi.
+    let mut merged = providers.to_vec();
+    {
+        let current = state.providers.lock().unwrap();
+        for p in merged.iter_mut() {
+            if let Some(old) = current.iter().find(|x| x.id == p.id) {
+                p.usage_balance = old.usage_balance;
+                p.usage_last = old.usage_last.clone();
+            }
+        }
+    }
+    let providers: &[Provider] = &merged;
+
     let provider = providers
         .iter()
         .find(|p| p.id == id)
@@ -129,14 +147,22 @@ pub(crate) fn apply_inner(
     let backup = settings::apply(&state.settings_path, &provider)?;
     let active = Some(provider.id.clone());
     let autostart = Some(*state.autostart.lock().unwrap());
+    let config = state.float.lock().unwrap().clone();
 
-    store::save(&state.store_path, providers, active.as_deref(), autostart)?;
+    store::save(
+        &state.store_path,
+        providers,
+        active.as_deref(),
+        autostart,
+        Some(&config),
+    )?;
     *state.providers.lock().unwrap() = providers.to_vec();
     *state.active.lock().unwrap() = active.clone();
 
     if let Err(e) = tray::rebuild(app, providers, active.as_deref()) {
         eprintln!("apikey: cập nhật tray lỗi: {e}");
     }
+    float::reset_after_switch(app, state);
     let _ = app.emit("state-changed", ());
 
     Ok(ApplyResult {
@@ -158,7 +184,7 @@ fn load_state(state: State<'_, AppState>) -> Snapshot {
 fn save_state(
     app: AppHandle,
     state: State<'_, AppState>,
-    providers: Vec<Provider>,
+    mut providers: Vec<Provider>,
 ) -> Result<(), String> {
     let mut active = state.active.lock().unwrap().clone();
     // Provider đang dùng bị xoá thì bỏ luôn trạng thái active.
@@ -167,11 +193,23 @@ fn save_state(
             active = None;
         }
     }
+    // Số dư do backend giữ; giao diện không ghi đè để mốc so sánh không bị lùi.
+    {
+        let current = state.providers.lock().unwrap();
+        for p in providers.iter_mut() {
+            if let Some(old) = current.iter().find(|x| x.id == p.id) {
+                p.usage_balance = old.usage_balance;
+                p.usage_last = old.usage_last.clone();
+            }
+        }
+    }
+    let config = state.float.lock().unwrap().clone();
     store::save(
         &state.store_path,
         &providers,
         active.as_deref(),
         Some(*state.autostart.lock().unwrap()),
+        Some(&config),
     )?;
     *state.providers.lock().unwrap() = providers.clone();
     *state.active.lock().unwrap() = active.clone();
@@ -202,7 +240,14 @@ fn set_autostart(
 
     let providers = state.providers.lock().unwrap().clone();
     let active = state.active.lock().unwrap().clone();
-    store::save(&state.store_path, &providers, active.as_deref(), Some(enabled))?;
+    let config = state.float.lock().unwrap().clone();
+    store::save(
+        &state.store_path,
+        &providers,
+        active.as_deref(),
+        Some(enabled),
+        Some(&config),
+    )?;
     *state.autostart.lock().unwrap() = enabled;
     Ok(())
 }
@@ -273,6 +318,9 @@ pub fn run() {
             let settings_path = app.path().home_dir()?.join(".claude").join("settings.json");
 
             let loaded = store::load(&store_path);
+            let mut float_config = loaded.float_usage.clone().unwrap_or_default();
+            // Nâng cấu hình popup cũ lên mặc định mới (một lần).
+            let float_migrated = float_config.migrate();
             let providers: Vec<Provider> =
                 loaded.providers.into_iter().map(clean_models).collect();
             // Chưa từng chọn lần nào thì mặc định bật khởi động cùng Windows và ghi lại lựa chọn.
@@ -281,9 +329,15 @@ pub fn run() {
                 providers: Mutex::new(providers.clone()),
                 active: Mutex::new(loaded.active.clone()),
                 autostart: Mutex::new(autostart),
+                float: Mutex::new(float_config.clone()),
+                float_shown_at: Mutex::new(None),
                 settings_path,
                 store_path,
             });
+
+            if float_migrated {
+                float::persist(app.handle(), &app.state::<AppState>());
+            }
 
             if loaded.autostart.is_none() {
                 if let Err(e) = set_autostart(app.handle().clone(), app.state(), autostart) {
@@ -306,17 +360,39 @@ pub fn run() {
 
             tray::create(app.handle(), &providers, loaded.active.as_deref())?;
 
+            // Popup nổi: áp trạng thái ghim đã lưu rồi chạy vòng lặp hỏi số dư.
+            if let Some(win) = app.get_webview_window(float::WINDOW) {
+                let _ = win.set_always_on_top(float_config.pinned);
+            }
+            float::spawn(app.handle().clone());
+
             if !started_hidden {
                 show_main(app.handle());
             }
             Ok(())
         })
         .on_window_event(|window, event| {
+            // Nhớ vị trí popup nổi ngay khi kéo; chỉ ghi vào bộ nhớ, file ghi lúc ẩn.
+            if let tauri::WindowEvent::Moved(pos) = event {
+                if window.label() == float::WINDOW {
+                    let state = window.state::<AppState>();
+                    let mut config = state.float.lock().unwrap();
+                    config.x = Some(pos.x);
+                    config.y = Some(pos.y);
+                }
+                return;
+            }
             // Nút X chỉ ẩn xuống tray; thoát hẳn bằng menu tray.
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {
                     api.prevent_close();
                     let _ = window.hide();
+                } else if window.label() == float::WINDOW {
+                    // Popup nổi không đóng hẳn, chỉ ẩn như nút đóng trên popup.
+                    api.prevent_close();
+                    let _ = window.hide();
+                    let state = window.state::<AppState>();
+                    *state.float_shown_at.lock().unwrap() = None;
                 }
             }
         })
@@ -328,7 +404,13 @@ pub fn run() {
             fetch_usage,
             open_settings_folder,
             autostart_enabled,
-            set_autostart
+            set_autostart,
+            float::get_float_config,
+            float::set_float_enabled,
+            float::set_float_pinned,
+            float::set_float_auto_close,
+            float::get_float_data,
+            float::hide_float
         ])
         .run(tauri::generate_context!())
         .expect("lỗi khi chạy apikey");

@@ -43,3 +43,19 @@ export interface UsageSummary {
   last?: UsageLast;
 }
 
+/** Cấu hình cửa sổ nổi hiển thị số dư và request cuối. */
+export interface FloatConfig {
+  enabled: boolean;
+  pinned: boolean;
+  auto_close_secs: number;
+  x?: number | null;
+  y?: number | null;
+}
+
+/** Số liệu popup đang hiển thị; chỉ có khi provider đang dùng nhập PAT. */
+export interface FloatData {
+  name: string;
+  balance?: number | null;
+  last?: UsageLast | null;
+}
+

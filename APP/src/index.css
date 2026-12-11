@@ -70,6 +70,7 @@ select {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  position: relative;
 }
 
 /* ── thanh tiêu đề tự vẽ (window không viền) ─────────────────── */
@@ -138,6 +139,11 @@ select {
 
 .neu-icon:active {
   box-shadow: inset 2px 2px 4px var(--neu-dark), inset -2px -2px 4px var(--neu-light);
+}
+
+.neu-icon.is-on {
+  box-shadow: inset 2px 2px 4px var(--neu-dark), inset -2px -2px 4px var(--neu-light);
+  color: #1d4ed8;
 }
 
 .neu-icon.is-close:hover {
@@ -671,27 +677,6 @@ select.inp {
   box-shadow: inset 3px 3px 7px var(--neu-dark), inset -3px -3px 7px var(--neu-light);
 }
 
-/* Công tắc khởi động cùng Windows, nằm bên phải nút mở thư mục settings */
-.autostart {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.footer .path {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-
 /* ── empty / lỗi ở thanh dưới ────────────────────────────────── */
 
 .empty {
@@ -865,4 +850,177 @@ select.inp {
   font-weight: 600;
   color: var(--muted);
   line-height: 1.45;
+}
+
+/* ── popup cài đặt dưới nút bánh răng ────────────────────────── */
+
+.settings-pop {
+  position: absolute;
+  top: 42px;
+  right: 12px;
+  z-index: 30;
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px;
+  border-radius: 18px;
+  background: var(--neu-bg);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 9px 9px 20px var(--neu-dark), -8px -8px 18px var(--neu-light);
+}
+
+.sp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px 2px;
+}
+
+.sp-head h3 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.sp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: var(--neu-bg);
+  box-shadow: inset 2px 2px 5px var(--neu-dark), inset -2px -2px 5px var(--neu-light);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.sp-row > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sp-row .path {
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.sp-row input {
+  width: 64px;
+  height: 26px;
+  text-align: right;
+  flex: 0 0 auto;
+}
+
+.sp-unit {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* ── popup nổi: số dư và request cuối ────────────────────────── */
+
+.float-popup {
+  height: 100%;
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  background: var(--neu-bg);
+  border-radius: 16px;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+}
+
+.float-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 1px;
+  cursor: move;
+}
+
+.float-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Giữ chỗ bằng đúng bề rộng hai nút để tên nằm giữa popup */
+.float-head-spacer {
+  flex: 0 0 50px;
+}
+
+.float-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.float-actions .neu-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.float-data {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: 12px;
+  background: var(--neu-bg);
+  box-shadow: inset 2px 2px 5px var(--neu-dark), inset -2px -2px 5px var(--neu-light);
+}
+
+.float-data span {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.float-data span + span {
+  color: var(--muted);
+}
+
+/* Nút ghim khi bật: đỏ, khác nút bánh răng ở thanh tiêu đề */
+.float-actions .neu-icon.is-on {
+  color: #dc2626;
+}
+
+/* Màu số liệu dùng chung cho card và popup */
+.usage-balance {
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.usage-in {
+  color: #2563eb;
+  font-weight: 700;
+}
+
+.usage-out {
+  color: #7c3aed;
+  font-weight: 700;
+}
+
+.usage-cost {
+  color: #c2410c;
+  font-weight: 700;
 }

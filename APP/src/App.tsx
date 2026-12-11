@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import type { Provider, Snapshot, UsageSummary } from "./types";
+import { SettingsPanel } from "./components/SettingsPanel";
+import { cost, money, tokens } from "./format";
+import type { FloatConfig, Provider, Snapshot } from "./types";
 
 const newId = () => `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -21,36 +24,22 @@ function hostOf(url: string): string {
   return url.trim().replace(/^https?:\/\//, "").replace(/\/+$/, "") || "chưa có URL";
 }
 
-const vnNumber = new Intl.NumberFormat("vi-VN");
-const vnMoney = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
-const vnMoneySmall = new Intl.NumberFormat("vi-VN", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-
-function money(v: number): string {
-  return `${vnMoney.format(v)} ₫`;
-}
-
-/** Giá một request: từ 1 ₫ trở lên làm tròn, nhỏ hơn thì giữ 2 số lẻ. */
-function cost(v: number): string {
-  return `${(v >= 1 ? vnMoney : vnMoneySmall).format(v)} ₫`;
-}
-
-function tokens(v: number): string {
-  return vnNumber.format(v);
-}
-
 /** Hai dòng nhỏ dưới tên provider: số dư còn lại và request cuối. */
 function UsageLines(props: { p: Provider }) {
   const { usage_balance: balance, usage_last: last } = props.p;
   if (!props.p.pat.trim()) return null;
   return (
     <>
-      {balance != null && <span className="prov-usage">Còn {money(balance)}</span>}
+      {balance != null && (
+        <span className="prov-usage">
+          <b className="usage-balance">{money(balance)}</b>
+        </span>
+      )}
       {last && (
         <span className="prov-usage">
-          {tokens(last.input_tokens)}↑ / {tokens(last.output_tokens)}↓ · {cost(last.cost)}
+          <b className="usage-in">{tokens(last.input_tokens)}↑</b> /{" "}
+          <b className="usage-out">{tokens(last.output_tokens)}↓</b> ·{" "}
+          <b className="usage-cost">{cost(last.cost)}</b>
         </span>
       )}
     </>
@@ -400,8 +389,12 @@ function Slot(props: {
 
 const appWindow = getCurrentWindow();
 
-/** Thanh tiêu đề tự vẽ: kéo để di chuyển, thu nhỏ và đóng xuống tray. */
-function TitleBar() {
+/** Thanh tiêu đề tự vẽ: kéo để di chuyển, cài đặt, thu nhỏ và đóng xuống tray. */
+function TitleBar(props: {
+  settingsOpen: boolean;
+  onToggleSettings: () => void;
+  settingsButtonRef: RefObject<HTMLButtonElement>;
+}) {
   return (
     <header className="titlebar" data-tauri-drag-region>
       <div className="tb-brand" data-tauri-drag-region>
@@ -412,6 +405,27 @@ function TitleBar() {
       </div>
       <div className="tb-spacer" data-tauri-drag-region />
       <div className="tb-actions">
+        <button
+          ref={props.settingsButtonRef}
+          className={`neu-icon${props.settingsOpen ? " is-on" : ""}`}
+          title="Cài đặt"
+          onClick={props.onToggleSettings}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="14"
+            height="14"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </button>
         <button className="neu-icon" title="Thu nhỏ" onClick={() => appWindow.minimize()}>
           <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
             <path d="M3.5 8h9" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
@@ -445,6 +459,16 @@ export default function App() {
   const [fetchingId, setFetchingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [autostart, setAutostart] = useState(true);
+  /** Popup cài đặt mở dưới nút bánh răng. */
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  /** Cấu hình popup nổi do backend giữ; giao diện chỉ hiển thị. */
+  const [floatCfg, setFloatCfg] = useState<FloatConfig>({
+    enabled: true,
+    pinned: true,
+    auto_close_secs: 20,
+  });
+  const settingsRef = useRef<HTMLDivElement>(null);
+  const settingsButtonRef = useRef<HTMLButtonElement>(null);
   /** Lỗi gần nhất, hiện ngay trên thanh dưới cùng thay vì bật popup. */
   const [notice, setNotice] = useState<string | null>(null);
   /** Provider đang chờ xác nhận xoá; null = không hiện hộp thoại. */
@@ -453,11 +477,6 @@ export default function App() {
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const firstSave = useRef(true);
-  /** Theo dõi snapshot mới nhất mà không khởi tạo lại bộ hẹn giờ mỗi lần gõ. */
-  const providersRef = useRef(providers);
-  const activeRef = useRef(active);
-  providersRef.current = providers;
-  activeRef.current = active;
 
   useEffect(() => {
     invoke<Snapshot>("load_state")
@@ -477,6 +496,13 @@ export default function App() {
 
     invoke<boolean>("autostart_enabled")
       .then(setAutostart)
+      .catch(() => {});
+  }, []);
+
+  // Popup nổi: đọc cấu hình đã lưu (bật/tắt, ghim, thời gian tự đóng).
+  useEffect(() => {
+    invoke<FloatConfig>("get_float_config")
+      .then(setFloatCfg)
       .catch(() => {});
   }, []);
 
@@ -516,72 +542,44 @@ export default function App() {
     };
   }, []);
 
-  const activeInterval =
-    providers.find((p) => p.id === active)?.usage_interval_secs ?? 5;
-
-  // Chỉ provider đang dùng mới gọi. Số dư và request cuối lấy cùng một lần,
-  // cách nhau đúng số giây đã đặt. Provider khác giữ nguyên số cũ trong file.
+  // Backend tự hỏi số dư và bắn danh sách mới; giao diện chỉ hiển thị lại.
   useEffect(() => {
-    if (!loaded) return;
-
-    let cancelled = false;
-    let timer: number | undefined;
-    let busy = false;
-
-    const run = async () => {
-      if (cancelled) return;
-      const provider = providersRef.current.find((p) => p.id === activeRef.current);
-      const pat = provider?.pat.trim() ?? "";
-      const seconds = Math.min(
-        3600,
-        Math.max(1, Math.floor(provider?.usage_interval_secs ?? 5))
+    let unlisten: (() => void) | null = null;
+    listen<Provider[]>("usage-changed", (e) => {
+      setProviders((prev) =>
+        mergeUsage(
+          prev,
+          e.payload.map((p) => ({ ...p, models: uniqueModels(p.models) }))
+        )
       );
-
-      const canPoll =
-        !!provider &&
-        provider.base_url.trim() !== "" &&
-        pat.startsWith("pat-") &&
-        document.visibilityState === "visible" &&
-        !busy;
-
-      if (canPoll && provider) {
-        busy = true;
-        try {
-          const res = await invoke<UsageSummary>("fetch_usage", {
-            baseUrl: provider.base_url,
-            pat,
-          });
-          if (cancelled) return;
-
-          const balance = res.balance ?? provider.usage_balance ?? null;
-          const last = res.last ?? provider.usage_last ?? null;
-          // PAT gắn với tài khoản: mọi provider dùng chung PAT nhận cùng dữ liệu.
-          setProviders((prev) =>
-            prev.map((p) => {
-              if (p.pat.trim() !== pat) return p;
-              const sameBalance = balance === (p.usage_balance ?? null);
-              const sameLast = JSON.stringify(last) === JSON.stringify(p.usage_last ?? null);
-              return sameBalance && sameLast
-                ? p
-                : { ...p, usage_balance: balance, usage_last: last };
-            })
-          );
-        } catch {
-          // Lỗi mạng hoặc PAT hết hạn: giữ số cũ, không làm phiền người dùng.
-        } finally {
-          busy = false;
-        }
-      }
-
-      if (!cancelled) timer = window.setTimeout(run, seconds * 1000);
-    };
-
-    timer = window.setTimeout(run, 800);
+    }).then((fn) => {
+      unlisten = fn;
+    });
     return () => {
-      cancelled = true;
-      if (timer !== undefined) clearTimeout(timer);
+      unlisten?.();
     };
-  }, [loaded, active, activeInterval]);
+  }, []);
+
+  // Bấm ra ngoài hoặc Esc thì đóng popup cài đặt.
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (settingsRef.current?.contains(target)) return;
+      // Bấm lại nút bánh răng do onClick xử lý, không coi là bấm ra ngoài.
+      if (settingsButtonRef.current?.contains(target)) return;
+      setSettingsOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSettingsOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [settingsOpen]);
 
   // Tự lưu danh sách sau khi ngừng gõ, để tray luôn thấy provider mới nhất.
   useEffect(() => {
@@ -688,6 +686,31 @@ export default function App() {
     }
   };
 
+  /** Bật/tắt popup số dư. Bật không hiện ngay, chờ lần biến động kế tiếp. */
+  const toggleFloat = async () => {
+    const next = !floatCfg.enabled;
+    setFloatCfg((c) => ({ ...c, enabled: next }));
+    try {
+      await invoke("set_float_enabled", { enabled: next });
+    } catch (e) {
+      setFloatCfg((c) => ({ ...c, enabled: !next }));
+      setNotice(String(e));
+    }
+  };
+
+  /** Đổi thời gian tự đóng; backend kẹp trong khoảng 5–600 giây. */
+  const changeAutoClose = async (secs: number) => {
+    const next = Math.min(600, Math.max(5, Math.floor(secs)));
+    const prev = floatCfg.auto_close_secs;
+    setFloatCfg((c) => ({ ...c, auto_close_secs: next }));
+    try {
+      await invoke("set_float_auto_close", { secs: next });
+    } catch (e) {
+      setFloatCfg((c) => ({ ...c, auto_close_secs: prev }));
+      setNotice(String(e));
+    }
+  };
+
   const applyProvider = async (p: Provider) => {
     setBusy(true);
     try {
@@ -702,7 +725,25 @@ export default function App() {
 
   return (
     <div className="app">
-      <TitleBar />
+      <TitleBar
+        settingsOpen={settingsOpen}
+        onToggleSettings={() => setSettingsOpen((v) => !v)}
+        settingsButtonRef={settingsButtonRef}
+      />
+      {settingsOpen && (
+        <SettingsPanel
+          rootRef={settingsRef}
+          settingsPath={settingsPath}
+          autostart={autostart}
+          onToggleAutostart={toggleAutostart}
+          floatEnabled={floatCfg.enabled}
+          autoCloseSecs={floatCfg.auto_close_secs}
+          onToggleFloat={toggleFloat}
+          onChangeAutoClose={changeAutoClose}
+          onOpenFolder={() => invoke("open_settings_folder").catch(() => {})}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
 
       <div className="shell">
         <aside className="rail">
@@ -832,35 +873,13 @@ export default function App() {
             </div>
           )}
 
-          <div className="footer">
-            {notice ? (
+          {notice && (
+            <div className="footer">
               <span className="notice" title={notice}>
                 {notice}
               </span>
-            ) : (
-              <span className="path" title={settingsPath}>
-                {settingsPath || "~/.claude/settings.json"}
-              </span>
-            )}
-            <div className="spacer" />
-            <button
-              className="btn small"
-              onClick={() => invoke("open_settings_folder").catch(() => {})}
-              title="Mở thư mục chứa settings.json"
-            >
-              Mở thư mục
-            </button>
-            <div className="autostart">
-              <span>Khởi động cùng Windows</span>
-              <button
-                className={`switch${autostart ? " on" : ""}`}
-                role="switch"
-                aria-checked={autostart}
-                title="Tự chạy apikey khi đăng nhập Windows"
-                onClick={toggleAutostart}
-              />
             </div>
-          </div>
+          )}
         </main>
       </div>
 

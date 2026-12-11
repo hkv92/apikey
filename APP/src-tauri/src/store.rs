@@ -1,7 +1,7 @@
 //! Lưu danh sách provider vào `%APPDATA%\com.apikey.app\providers.json`.
 //! Key trong file luôn là blob DPAPI, không bao giờ là plaintext.
 
-use crate::{crypto, Provider};
+use crate::{crypto, float::FloatConfig, Provider};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -14,12 +14,16 @@ struct FileData {
     /// Lựa chọn "khởi động cùng Windows". `None` = chưa từng chọn (mặc định bật).
     #[serde(default)]
     autostart: Option<bool>,
+    /// Cấu hình popup nổi. `None` = chưa từng lưu (dùng mặc định).
+    #[serde(default)]
+    float_usage: Option<FloatConfig>,
 }
 
 pub struct Loaded {
     pub providers: Vec<Provider>,
     pub active: Option<String>,
     pub autostart: Option<bool>,
+    pub float_usage: Option<FloatConfig>,
 }
 
 pub fn load(path: &Path) -> Loaded {
@@ -27,6 +31,7 @@ pub fn load(path: &Path) -> Loaded {
         providers: Vec::new(),
         active: None,
         autostart: None,
+        float_usage: None,
     };
     let Ok(text) = std::fs::read_to_string(path) else {
         return empty;
@@ -48,6 +53,7 @@ pub fn load(path: &Path) -> Loaded {
         providers: data.providers,
         active: data.active,
         autostart: data.autostart,
+        float_usage: data.float_usage,
     }
 }
 
@@ -56,6 +62,7 @@ pub fn save(
     providers: &[Provider],
     active: Option<&str>,
     autostart: Option<bool>,
+    float_usage: Option<&FloatConfig>,
 ) -> Result<(), String> {
     let mut stored = providers.to_vec();
     for p in &mut stored {
@@ -66,6 +73,7 @@ pub fn save(
         active: active.map(|s| s.to_string()),
         providers: stored,
         autostart,
+        float_usage: float_usage.cloned(),
     };
     let text = serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?;
     if let Some(dir) = path.parent() {
