@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { getCurrentWindow } from "@tauri-apps/api/window";
-import { LogicalSize, LogicalPosition } from "@tauri-apps/api/dpi";
+import { currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
+import { LogicalSize, PhysicalPosition } from "@tauri-apps/api/dpi";
 import { cost, money, tokens } from "./format";
 import type { FloatConfig, FloatData } from "./types";
 
@@ -60,9 +60,13 @@ export function Popup() {
 
   /**
    * Chiều rộng popup tự co giãn theo nội dung số liệu: dòng dài ra thì mở
-   * khung, ngắn lại thì co khung, tránh số bị cắt đầu. Chiều cao cố định để
-   * bớt khoảng trống trên dưới. Dùng scrollWidth của dòng (rộng tự nhiên,
-   * không phụ thuộc khung) để tính, nên co giãn mà không bị vòng lặp.
+   * khung, ngắn lại thì co khung, tránh số bị cắt. Chiều cao cố định để bớt
+   * khoảng trống trên dưới.
+   *
+   * Mỗi lần đổi khổ đều giữ nguyên mép phải (phía hai nút ghim/đóng), nên khung
+   * chỉ nở/co về bên trái. Nhờ vậy nút không bị đẩy ra ngoài màn hình, và vị trí
+   * không trôi dần khi số liệu dài–ngắn thay đổi nhiều lần. Toạ độ luôn tính lại
+   * từ khổ thật của khung nên lần mở app đầu tiên cũng đúng.
    */
   const fit = async () => {
     const line = dataRef.current;
@@ -72,25 +76,34 @@ export function Popup() {
     const H_PAD = 9; // padding trái + phải của .float-popup
     const GAP = 6; // khoảng cách giữa khối số liệu và khối nút
     const total = Math.max(120, Math.ceil(dataW + actW + GAP + H_PAD * 2));
-    const prevWidth = lastWidthRef.current;
-    const delta = total - prevWidth;
-    if (Math.abs(delta) < 2) return; // cùng chiều rộng thì không gọi lại, tránh vòng lặp
-    lastWidthRef.current = total;
-    await win.setSize(new LogicalSize(total, POPUP_HEIGHT)).catch(console.error);
-    // Dài hơn (từ một chiều rộng đã đặt) thì lùi khung sang trái để cạnh phải
-    // (khung ghim/đóng) không bị đẩy ra ngoài màn hình khi popup ghim góc phải.
-    if (delta > 0 && prevWidth > 0) {
-      try {
-        const [pos, scale] = await Promise.all([
-          win.outerPosition(),
-          win.scaleFactor(),
-        ]);
-        await win.setPosition(
-          new LogicalPosition(pos.x / scale - delta, pos.y / scale)
-        );
-      } catch (e) {
-        console.error(e);
+    // Cùng khổ thì thôi, tránh đổi khổ ↔ nội dung đổi thành vòng lặp.
+    if (Math.abs(total - lastWidthRef.current) < 2) return;
+
+    try {
+      const [size, pos, scale] = await Promise.all([
+        win.innerSize(),
+        win.innerPosition(),
+        win.scaleFactor(),
+      ]);
+      const curW = size.width / scale; // khổ hiện tại, theo đơn vị giao diện
+      lastWidthRef.current = total;
+      if (Math.abs(total - curW) < 1) return; // đã đúng khổ
+
+      await win.setSize(new LogicalSize(total, POPUP_HEIGHT));
+
+      // Dịch sang trái/phải đúng phần chênh để mép phải đứng yên.
+      let x = pos.x + Math.round((curW - total) * scale);
+      // Chặn không cho khung vượt ra ngoài màn hình đang chứa nó.
+      const monitor = await currentMonitor();
+      if (monitor) {
+        const widthPhys = Math.round(total * scale);
+        const left = monitor.position.x;
+        const maxX = monitor.position.x + monitor.size.width - widthPhys;
+        x = Math.min(Math.max(x, left), Math.max(left, maxX));
       }
+      if (x !== pos.x) await win.setPosition(new PhysicalPosition(x, pos.y));
+    } catch (e) {
+      console.error(e);
     }
   };
 
