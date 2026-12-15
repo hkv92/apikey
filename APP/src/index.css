@@ -927,7 +927,7 @@ select.inp {
 
 .float-popup {
   height: 100%;
-  padding: 8px 9px;
+  padding: 5px 9px;
   display: flex;
   flex-direction: row;
   gap: 6px;

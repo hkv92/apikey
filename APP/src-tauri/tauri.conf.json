@@ -30,7 +30,7 @@
         "title": "apikey",
         "url": "popup.html",
         "width": 320,
-        "height": 56,
+        "height": 36,
         "resizable": false,
         "maximizable": false,
         "visible": false,
