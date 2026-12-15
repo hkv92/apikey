@@ -52,26 +52,6 @@ export function Popup() {
 
   return (
     <main className="float-popup" onMouseDown={drag}>
-      <button
-        className={`neu-icon${pinned ? "" : " is-tilt"}`}
-        title={pinned ? "Bỏ ghim" : "Ghim luôn trên cùng"}
-        onClick={togglePin}
-      >
-        <svg
-          viewBox="0 0 16 16"
-          width="12"
-          height="12"
-          aria-hidden="true"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M9.6 2h-3.2M10.2 2v5.1l2.1 2.4v1.1H3.7V9.5l2.1-2.4V2M8 10.6v3.4" />
-        </svg>
-      </button>
-
       <div className="float-data">
         {data?.last || data?.balance != null ? (
           <span>
@@ -83,7 +63,8 @@ export function Popup() {
             )}
             {data?.last && (
               <>
-                <b className="usage-in">{tokens(data.last.input_tokens)}↑</b> /{" "}
+                <b className="usage-in">{tokens(data.last.input_tokens)}↑</b>{" "}
+                <b className="usage-sep">·</b>{" "}
                 <b className="usage-out">{tokens(data.last.output_tokens)}↓</b> ·{" "}
                 <b className="usage-cost">{cost(data.last.cost)}</b>
               </>
@@ -94,17 +75,38 @@ export function Popup() {
         )}
       </div>
 
-      <button className="neu-icon is-close" title="Đóng" onClick={close}>
-        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
-          <path
-            d="m4.5 4.5 7 7m0-7-7 7"
+      <div className="float-actions">
+        <button
+          className={`neu-icon${pinned ? "" : " is-tilt"}`}
+          title={pinned ? "Bỏ ghim" : "Ghim luôn trên cùng"}
+          onClick={togglePin}
+        >
+          <svg
+            viewBox="0 0 16 16"
+            width="12"
+            height="12"
+            aria-hidden="true"
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.5"
+            strokeWidth="1.4"
             strokeLinecap="round"
-          />
-        </svg>
-      </button>
+            strokeLinejoin="round"
+          >
+            <path d="M9.6 2h-3.2M10.2 2v5.1l2.1 2.4v1.1H3.7V9.5l2.1-2.4V2M8 10.6v3.4" />
+          </svg>
+        </button>
+        <button className="neu-icon is-close" title="Đóng" onClick={close}>
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+            <path
+              d="m4.5 4.5 7 7m0-7-7 7"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+          </svg>
+        </button>
+      </div>
     </main>
   );
 }

@@ -938,7 +938,7 @@ select.inp {
   overflow: hidden;
 }
 
-/* Dữ liệu nằm giữa hai nút: một hàng duy nhất. */
+/* Dữ liệu một hàng duy nhất, các cụm ngăn cách bằng dấu chấm. */
 .float-data {
   flex: 1;
   min-width: 0;
@@ -960,16 +960,27 @@ select.inp {
   text-overflow: ellipsis;
 }
 
-/* Hai nút ghim/đóng cùng hàng với số liệu */
-.float-popup .neu-icon {
-  width: 22px;
-  height: 22px;
-  flex: 0 0 auto;
-  align-self: center;
+/* Dấu chấm giữa hai token, mờ hơn chữ số. */
+.usage-sep {
+  color: var(--muted);
+  font-weight: 400;
 }
 
-/* Ghim (bên trái) đang bật: icon thẳng; bỏ ghim: icon nghiêng */
-.float-popup .neu-icon.is-tilt {
+/* Hai nút ghim và đóng đặt cạnh nhau bên phải, cùng hàng với số liệu. */
+.float-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.float-actions .neu-icon {
+  width: 22px;
+  height: 22px;
+}
+
+/* Ghim đang bật: icon thẳng; bỏ ghim: icon nghiêng */
+.float-actions .neu-icon.is-tilt {
   transform: rotate(45deg);
 }
 
