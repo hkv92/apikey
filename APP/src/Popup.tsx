@@ -3,7 +3,7 @@ import type { MouseEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import type { LogicalSize, LogicalPosition } from "@tauri-apps/api/dpi";
+import { LogicalSize, LogicalPosition } from "@tauri-apps/api/dpi";
 import { cost, money, tokens } from "./format";
 import type { FloatConfig, FloatData } from "./types";
 
