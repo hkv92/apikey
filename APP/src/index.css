@@ -938,37 +938,15 @@ select.inp {
   overflow: hidden;
 }
 
-.float-body {
+/* Dữ liệu nằm giữa hai nút: một hàng duy nhất. */
+.float-data {
   flex: 1;
   min-width: 0;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  cursor: move;
-}
-
-.float-actions {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-}
-
-.float-actions .neu-icon {
-  width: 22px;
-  height: 22px;
-}
-
-.float-data {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 7px 9px;
-  border-radius: 12px;
-  background: var(--neu-bg);
-  box-shadow: inset 2px 2px 5px var(--neu-dark), inset -2px -2px 5px var(--neu-light);
+  padding: 0;
+  cursor: move;
 }
 
 .float-data span {
@@ -982,12 +960,16 @@ select.inp {
   text-overflow: ellipsis;
 }
 
-.float-data span + span {
-  color: var(--muted);
+/* Hai nút ghim/đóng cùng hàng với số liệu */
+.float-popup .neu-icon {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  align-self: center;
 }
 
-/* Ghim đang bật: icon thẳng; bỏ ghim: icon nghiêng */
-.float-actions .neu-icon.is-tilt {
+/* Ghim (bên trái) đang bật: icon thẳng; bỏ ghim: icon nghiêng */
+.float-popup .neu-icon.is-tilt {
   transform: rotate(45deg);
 }
 

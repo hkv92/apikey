@@ -221,6 +221,8 @@ function ProviderForm(props: {
   isActive: boolean;
   fetching: boolean;
   onPatch: (patch: Partial<Provider>) => void;
+  /** Chọn model trong ô: tự áp dụng settings nếu provider đang dùng. */
+  onModel: (patch: Partial<Provider>) => void;
   onFetch: () => void;
   onRemove: () => void;
   onDuplicate: () => void;
@@ -324,7 +326,7 @@ function ProviderForm(props: {
           placeholder="claude-sonnet-5-5"
           value={p.model}
           options={p.models}
-          onChange={(v) => onPatch({ model: v })}
+          onChange={(v) => props.onModel({ model: v })}
         />
         <Slot
           title="Sonnet"
@@ -332,7 +334,7 @@ function ProviderForm(props: {
           placeholder="claude-sonnet-..."
           value={p.sonnet}
           options={p.models}
-          onChange={(v) => onPatch({ sonnet: v })}
+          onChange={(v) => props.onModel({ sonnet: v })}
         />
         <Slot
           title="Opus"
@@ -340,7 +342,7 @@ function ProviderForm(props: {
           placeholder="claude-opus-..."
           value={p.opus}
           options={p.models}
-          onChange={(v) => onPatch({ opus: v })}
+          onChange={(v) => props.onModel({ opus: v })}
         />
         <Slot
           title="Haiku"
@@ -348,7 +350,7 @@ function ProviderForm(props: {
           placeholder="claude-haiku-..."
           value={p.haiku}
           options={p.models}
-          onChange={(v) => onPatch({ haiku: v })}
+          onChange={(v) => props.onModel({ haiku: v })}
         />
         <Slot
           title="Fable"
@@ -356,7 +358,7 @@ function ProviderForm(props: {
           placeholder="claude-fable-..."
           value={p.fable}
           options={p.models}
-          onChange={(v) => onPatch({ fable: v })}
+          onChange={(v) => props.onModel({ fable: v })}
         />
       </div>
     </div>
@@ -645,6 +647,21 @@ export default function App() {
     setSelected(copy.id);
   };
 
+  /**
+   * Đổi ô model: cập nhật danh sách và, nếu provider đang dùng, tự viết lại
+   * file settings để model mới có hiệu lực ngay — không cần bật lại công tắc.
+   */
+  const applyModelChange = async (p: Provider, patch: Partial<Provider>) => {
+    update(p.id, patch);
+    if (p.id !== active) return;
+    const list = providers.map((x) => (x.id === p.id ? { ...x, ...patch } : x));
+    try {
+      await invoke("apply_provider", { providers: list, id: p.id });
+    } catch (e) {
+      setNotice(String(e));
+    }
+  };
+
   const fetchModels = async (p: Provider) => {
     setFetchingId(p.id);
     try {
@@ -666,13 +683,8 @@ export default function App() {
         fable: pickNewest(models, ["fable", "sonnet", "opus"]),
         model: sonnet,
       };
-      update(p.id, patch);
-      // Provider đang dùng thì tự áp dụng lại settings để model mới có hiệu lực ngay,
-      // chỉ khi đã chọn được model (tránh ghi settings rỗng).
-      if (p.id === active && models.length > 0) {
-        const updatedList = providers.map((x) => (x.id === p.id ? { ...x, ...patch } : x));
-        await invoke("apply_provider", { providers: updatedList, id: p.id });
-      }
+      // Chỉ tự áp dụng khi lấy được danh sách (tránh ghi settings rỗng).
+      if (models.length > 0) await applyModelChange(p, patch);
     } catch (e) {
       setNotice(String(e));
     } finally {
@@ -862,6 +874,7 @@ export default function App() {
               isActive={current.id === active}
               fetching={fetchingId === current.id}
               onPatch={(patch) => update(current.id, patch)}
+              onModel={(patch) => applyModelChange(current, patch)}
               onFetch={() => fetchModels(current)}
               onRemove={() => remove(current)}
               onDuplicate={() => duplicate(current)}
