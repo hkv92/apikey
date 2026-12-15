@@ -667,6 +667,12 @@ export default function App() {
         model: sonnet,
       };
       update(p.id, patch);
+      // Provider đang dùng thì tự áp dụng lại settings để model mới có hiệu lực ngay,
+      // chỉ khi đã chọn được model (tránh ghi settings rỗng).
+      if (p.id === active && models.length > 0) {
+        const updatedList = providers.map((x) => (x.id === p.id ? { ...x, ...patch } : x));
+        await invoke("apply_provider", { providers: updatedList, id: p.id });
+      }
     } catch (e) {
       setNotice(String(e));
     } finally {
