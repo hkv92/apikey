@@ -17,8 +17,6 @@ export function Popup() {
   const [pinned, setPinned] = useState(true);
   const dataRef = useRef<HTMLSpanElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
-  /** Chiều rộng đã đặt cho popup lần gần nhất, để không gọi lại khi không đổi. */
-  const lastWidthRef = useRef(0);
 
   useEffect(() => {
     const load = () => {
@@ -58,26 +56,39 @@ export function Popup() {
     win.startDragging().catch(console.error);
   };
 
+  /** Dấu để lần đo cũ (khi nội dung chưa kịp sắp xếp) không ghi đè lần đo mới. */
+  const fitSeq = useRef(0);
+
   /**
    * Chiều rộng popup tự co giãn theo nội dung số liệu: dòng dài ra thì mở
    * khung, ngắn lại thì co khung, tránh số bị cắt. Chiều cao cố định để bớt
    * khoảng trống trên dưới.
    *
-   * Mỗi lần đổi khổ đều giữ nguyên mép phải (phía hai nút ghim/đóng), nên khung
-   * chỉ nở/co về bên trái. Nhờ vậy nút không bị đẩy ra ngoài màn hình, và vị trí
-   * không trôi dần khi số liệu dài–ngắn thay đổi nhiều lần. Toạ độ luôn tính lại
-   * từ khổ thật của khung nên lần mở app đầu tiên cũng đúng.
+   * Đo chiều dài dòng (scrollWidth) sau khi trình duyệt đã "sắp xếp xong"
+   * nội dung mới (đợi hai vòng requestAnimationFrame) — nếu đo ngay khi render
+   * thì đọc được khổ cũ nên lần bật đầu bị cắt. So "đã đúng khổ chưa" theo khổ
+   * thật của khung (innerSize), không theo mốc ghi nhớ hay bị lỗi. Mỗi lần đổi
+   * khổ giữ nguyên mép phải (phía hai nút) nên khung chỉ nở/co về bên trái:
+   * nút không bị đẩy ra ngoài màn hình, vị trí không trôi dần.
    */
-  const fit = async () => {
+  const fit = () => {
+    const seq = ++fitSeq.current;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        void doFit(seq);
+      });
+    });
+  };
+
+  const doFit = async (seq: number) => {
+    if (seq !== fitSeq.current) return; // có lần đo mới hơn, bỏ lần cũ
     const line = dataRef.current;
     if (!line) return;
-    const dataW = line.scrollWidth; // chiều rộng tự nhiên của dòng, kể cả phần bị cắt
+    const dataW = line.scrollWidth; // chiều dài thật của dòng, kể cả phần bị cắt
     const actW = actionsRef.current?.offsetWidth ?? 0;
     const H_PAD = 9; // padding trái + phải của .float-popup
     const GAP = 6; // khoảng cách giữa khối số liệu và khối nút
     const total = Math.max(120, Math.ceil(dataW + actW + GAP + H_PAD * 2));
-    // Cùng khổ thì thôi, tránh đổi khổ ↔ nội dung đổi thành vòng lặp.
-    if (Math.abs(total - lastWidthRef.current) < 2) return;
 
     try {
       const [size, pos, scale] = await Promise.all([
@@ -85,9 +96,9 @@ export function Popup() {
         win.innerPosition(),
         win.scaleFactor(),
       ]);
+      if (seq !== fitSeq.current) return;
       const curW = size.width / scale; // khổ hiện tại, theo đơn vị giao diện
-      lastWidthRef.current = total;
-      if (Math.abs(total - curW) < 1) return; // đã đúng khổ
+      if (Math.abs(total - curW) < 1) return; // đã đúng khổ, không đổi
 
       await win.setSize(new LogicalSize(total, POPUP_HEIGHT));
 
@@ -95,6 +106,7 @@ export function Popup() {
       let x = pos.x + Math.round((curW - total) * scale);
       // Chặn không cho khung vượt ra ngoài màn hình đang chứa nó.
       const monitor = await currentMonitor();
+      if (seq !== fitSeq.current) return;
       if (monitor) {
         const widthPhys = Math.round(total * scale);
         const left = monitor.position.x;
