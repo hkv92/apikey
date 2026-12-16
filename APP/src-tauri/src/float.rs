@@ -187,6 +187,13 @@ fn show(app: &AppHandle, state: &AppState) {
         return;
     };
     place(app, state, &win);
+    // Popup đang ẩn thì giao diện chưa kịp tự giãn khổ theo số liệu mới (vòng
+    // chờ vẽ không chạy khi cửa sổ ẩn). Chờ một nhịp ngắn cho nó đo và đổi khổ
+    // xong trước khi hiện, tránh khung hình đầu bị cắt nội dung.
+    let was_hidden = !win.is_visible().unwrap_or(true);
+    if was_hidden {
+        std::thread::sleep(Duration::from_millis(120));
+    }
     let pinned = state.float.lock().unwrap().pinned;
     let _ = win.set_always_on_top(pinned);
     let _ = win.show();

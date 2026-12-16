@@ -73,11 +73,23 @@ export function Popup() {
    */
   const fit = () => {
     const seq = ++fitSeq.current;
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        void doFit(seq);
-      });
-    });
+    void (async () => {
+      // Cửa sổ đang ẩn thì vòng chờ vẽ không chạy, đo luôn thay vì chờ vẽ —
+      // để khung giãn kịp trước khi popup được bật lên (không bị cắt lúc đầu).
+      try {
+        if (await win.isVisible()) {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              void doFit(seq);
+            });
+          });
+          return;
+        }
+      } catch {
+        /* không biết trạng thái ẩn thì cứ đo luôn */
+      }
+      void doFit(seq);
+    })();
   };
 
   const doFit = async (seq: number) => {
@@ -122,6 +134,8 @@ export function Popup() {
   // Chạy lại khi có dữ liệu mới (đổi dòng số) và khi chiều cao/nội dung đổi.
   useEffect(() => {
     fit();
+    // Khi vừa hiện lên từ trạng thái ẩn, khung đã được giãn đúng từ lúc còn ẩn
+    // (nhờ fit đo ngay), nên chỉ cần resize observer chạy lại để giữ khổ.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
