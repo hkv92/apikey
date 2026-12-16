@@ -40,6 +40,10 @@ pub struct FloatConfig {
     /// Số giây không có biến động thì tự ẩn.
     #[serde(default = "default_auto_close_secs")]
     pub auto_close_secs: u64,
+    /// Độ hiển thị nền của popup (%): 0 = trong suốt, 100 = đục hoàn toàn.
+    /// Giao diện chỉ cho chọn theo nấc 0/25/50/75/100.
+    #[serde(default)]
+    pub opacity_pct: u64,
     /// Vị trí đã kéo, lưu theo toạ độ màn hình.
     #[serde(default)]
     pub x: Option<i32>,
@@ -56,6 +60,7 @@ impl Default for FloatConfig {
             enabled: true,
             pinned: true,
             auto_close_secs: DEFAULT_AUTO_CLOSE_SECS,
+            opacity_pct: 0,
             x: None,
             y: None,
             rev: CONFIG_REV,
@@ -66,6 +71,11 @@ impl Default for FloatConfig {
 impl FloatConfig {
     pub fn clamp_secs(secs: u64) -> u64 {
         secs.clamp(MIN_AUTO_CLOSE_SECS, MAX_AUTO_CLOSE_SECS)
+    }
+
+    /// Độ trong suốt tính theo %, chặn trong khoảng 0–100.
+    pub fn clamp_opacity(pct: u64) -> u64 {
+        pct.min(100)
     }
 
     /// Nâng cấu hình cũ sang mặc định mới. Chỉ đổi khi giá trị vẫn là mặc định cũ;
@@ -134,7 +144,7 @@ pub(crate) fn persist(app: &AppHandle, state: &AppState) {
         Some(autostart),
         Some(&config),
     ) {
-        eprintln!("apikey: lưu cấu hình popup lỗi: {e}");
+        crate::devlog::log_dev!("apikey: lưu cấu hình popup lỗi: {e}");
     }
 }
 
@@ -177,7 +187,10 @@ fn place(app: &AppHandle, state: &AppState, win: &WebviewWindow) {
     };
     let (x, y) = match saved {
         (Some(x), Some(y)) if on_screen(app, x, y) => (x, y),
-        _ => default_position(app, win),
+        _ => {
+            crate::devlog::log_trace!("apikey: vị trí popup đã lưu nằm ngoài màn hình -> dùng vị trí mặc định");
+            default_position(app, win)
+        }
     };
     let _ = win.set_position(PhysicalPosition::new(x, y));
 }
@@ -196,7 +209,18 @@ fn show(app: &AppHandle, state: &AppState) {
     }
     let pinned = state.float.lock().unwrap().pinned;
     let _ = win.set_always_on_top(pinned);
-    let _ = win.show();
+    let shown = win.show();
+    crate::devlog::log_trace!(
+        "apikey: hiện popup (trước đó {}, kết quả show: {:?})",
+        if was_hidden { "đang ẩn" } else { "đang hiện" },
+        shown
+    );
+    crate::devlog::log_trace!(
+        "apikey: popup sau khi hiện: đang hiện {}, vị trí {:?}, khổ {:?}",
+        win.is_visible().unwrap_or(false),
+        win.outer_position().map(|p| (p.x, p.y)).ok(),
+        win.outer_size().map(|s| (s.width, s.height)).ok()
+    );
     *state.float_shown_at.lock().unwrap() = Some(Instant::now());
 }
 
@@ -255,6 +279,7 @@ fn tick(app: &AppHandle) {
 
     if !can_show {
         if shown.is_some() {
+            crate::devlog::log_trace!("apikey: ẩn popup: công tắc tắt hoặc provider không có PAT");
             hide(app, &state);
         }
         return;
@@ -263,6 +288,7 @@ fn tick(app: &AppHandle) {
         .map(|t| t.elapsed() >= Duration::from_secs(secs))
         .unwrap_or(false)
     {
+        crate::devlog::log_trace!("apikey: ẩn popup: {secs}s không có biến động");
         hide(app, &state);
     }
 }
@@ -271,10 +297,15 @@ fn tick(app: &AppHandle) {
 fn poll(app: &AppHandle) -> Duration {
     let state = app.state::<AppState>();
     let Some(provider) = active_provider(&state) else {
+        crate::devlog::log_trace!("apikey: bỏ qua kiểm tra: chưa có provider đang dùng");
         return TICK;
     };
     let interval = Duration::from_secs(provider.usage_interval_secs.clamp(1, 3600));
     if !has_pat(&provider) || provider.base_url.trim().is_empty() {
+        crate::devlog::log_trace!(
+            "apikey: bỏ qua kiểm tra '{}': thiếu PAT hoặc Base URL",
+            provider.name
+        );
         return interval;
     }
 
@@ -285,8 +316,16 @@ fn poll(app: &AppHandle) -> Duration {
         .unwrap_or(false);
     // Công tắc tắt và cửa sổ chính đang ẩn: không cần hỏi số dư.
     if !enabled && !main_visible {
+        crate::devlog::log_trace!("apikey: bỏ qua kiểm tra: popup tắt và cửa sổ chính đang ẩn");
         return interval;
     }
+    crate::devlog::log_trace!(
+        "apikey: kiểm tra '{}' (chu kỳ {}s, popup {}, cửa sổ chính {})",
+        provider.name,
+        interval.as_secs(),
+        if enabled { "bật" } else { "tắt" },
+        if main_visible { "hiện" } else { "ẩn" }
+    );
 
     let pat = provider.pat.trim().to_string();
     let api_key = provider.key.trim().to_string();
@@ -298,7 +337,7 @@ fn poll(app: &AppHandle) -> Duration {
         seen,
     )) {
         Ok(summary) => apply_usage(app, &state, &provider, summary, enabled),
-        Err(e) => eprintln!("apikey: đọc số dư lỗi: {e}"),
+        Err(e) => crate::devlog::log_dev!("apikey: đọc số dư lỗi: {e}"),
     }
     interval
 }
@@ -317,6 +356,19 @@ fn apply_usage(
     let had_baseline = provider.usage_balance.is_some() || provider.usage_last.is_some();
     let changed =
         balance != provider.usage_balance || !same_last(provider.usage_last.as_ref(), last.as_ref());
+    crate::devlog::log_trace!(
+        "apikey: kết quả: số dư {:?} -> {:?}; request cuối {} -> {}; có mốc cũ: {}; {}",
+        provider.usage_balance,
+        balance,
+        provider
+            .usage_last
+            .as_ref()
+            .map_or("không có".to_string(), |l| l.created_at.clone()),
+        last.as_ref()
+            .map_or("không có".to_string(), |l| l.created_at.clone()),
+        had_baseline,
+        if changed { "CÓ ĐỔI" } else { "không đổi" }
+    );
     if !changed {
         return;
     }
@@ -343,7 +395,12 @@ fn apply_usage(
     let _ = app.emit("usage-changed", list);
 
     if enabled && had_baseline {
+        crate::devlog::log_trace!("apikey: có biến động -> bật popup");
         show(app, state);
+    } else {
+        crate::devlog::log_trace!(
+            "apikey: có biến động nhưng không bật popup (popup bật: {enabled}, có mốc cũ: {had_baseline})"
+        );
     }
 }
 
@@ -403,6 +460,19 @@ pub fn set_float_auto_close(
 ) -> Result<(), String> {
     state.float.lock().unwrap().auto_close_secs = FloatConfig::clamp_secs(secs);
     persist(&app, &state);
+    Ok(())
+}
+
+/// Đổi độ trong suốt của popup; giao diện popup nghe sự kiện để áp ngay.
+#[tauri::command]
+pub fn set_float_opacity(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    pct: u64,
+) -> Result<(), String> {
+    state.float.lock().unwrap().opacity_pct = FloatConfig::clamp_opacity(pct);
+    persist(&app, &state);
+    let _ = app.emit("float-config-changed", ());
     Ok(())
 }
 

@@ -84,7 +84,7 @@ fn on_menu_event(app: &AppHandle, event: MenuEvent) {
             let providers = state.providers.lock().unwrap().clone();
             if let Err(err) = crate::apply_inner(app, state.inner(), &providers, provider_id) {
                 // Chuyển từ tray mà thiếu dữ liệu thì mở cửa sổ để người dùng thấy lý do.
-                eprintln!("apikey: chuyển provider lỗi: {err}");
+                crate::devlog::log_dev!("apikey: chuyển provider lỗi: {err}");
                 crate::show_main(app);
                 let _ = app.emit("apply-error", err);
             }

@@ -468,6 +468,7 @@ export default function App() {
     enabled: true,
     pinned: true,
     auto_close_secs: 20,
+    opacity_pct: 0,
   });
   const settingsRef = useRef<HTMLDivElement>(null);
   const settingsButtonRef = useRef<HTMLButtonElement>(null);
@@ -729,6 +730,19 @@ export default function App() {
     }
   };
 
+  /** Đổi độ trong suốt của popup; backend kẹp trong khoảng 0–100%. */
+  const changeOpacity = async (pct: number) => {
+    const next = Math.min(100, Math.max(0, Math.floor(pct)));
+    const prev = floatCfg.opacity_pct;
+    setFloatCfg((c) => ({ ...c, opacity_pct: next }));
+    try {
+      await invoke("set_float_opacity", { pct: next });
+    } catch (e) {
+      setFloatCfg((c) => ({ ...c, opacity_pct: prev }));
+      setNotice(String(e));
+    }
+  };
+
   const applyProvider = async (p: Provider) => {
     setBusy(true);
     try {
@@ -756,8 +770,10 @@ export default function App() {
           onToggleAutostart={toggleAutostart}
           floatEnabled={floatCfg.enabled}
           autoCloseSecs={floatCfg.auto_close_secs}
+          opacityPct={floatCfg.opacity_pct}
           onToggleFloat={toggleFloat}
           onChangeAutoClose={changeAutoClose}
+          onChangeOpacity={changeOpacity}
           onOpenFolder={() => invoke("open_settings_folder").catch(() => {})}
           onClose={() => setSettingsOpen(false)}
         />

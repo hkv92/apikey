@@ -1,4 +1,5 @@
 mod crypto;
+mod devlog;
 mod float;
 mod probe;
 mod settings;
@@ -160,7 +161,7 @@ pub(crate) fn apply_inner(
     *state.active.lock().unwrap() = active.clone();
 
     if let Err(e) = tray::rebuild(app, providers, active.as_deref()) {
-        eprintln!("apikey: cập nhật tray lỗi: {e}");
+        devlog::log_dev!("apikey: cập nhật tray lỗi: {e}");
     }
     float::reset_after_switch(app, state);
     let _ = app.emit("state-changed", ());
@@ -346,7 +347,7 @@ pub fn run() {
 
             if loaded.autostart.is_none() {
                 if let Err(e) = set_autostart(app.handle().clone(), app.state(), autostart) {
-                    eprintln!("apikey: bật khởi động cùng Windows lỗi: {e}");
+                    devlog::log_dev!("apikey: bật khởi động cùng Windows lỗi: {e}");
                 }
             }
 
@@ -358,7 +359,7 @@ pub fn run() {
                 let manager = app.autolaunch();
                 if manager.is_enabled().unwrap_or(false) {
                     if let Err(e) = manager.enable() {
-                        eprintln!("apikey: ghi lại mục khởi động cùng Windows lỗi: {e}");
+                        devlog::log_dev!("apikey: ghi lại mục khởi động cùng Windows lỗi: {e}");
                     }
                 }
             }
@@ -414,6 +415,7 @@ pub fn run() {
             float::set_float_enabled,
             float::set_float_pinned,
             float::set_float_auto_close,
+            float::set_float_opacity,
             float::get_float_data,
             float::hide_float
         ])

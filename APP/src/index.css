@@ -146,7 +146,8 @@ select {
   color: #1d4ed8;
 }
 
-.neu-icon.is-close:hover {
+.neu-icon.is-close:hover,
+.neu-icon.is-pin:hover {
   color: #dc2626;
 }
 
@@ -918,6 +919,19 @@ select.inp {
   flex: 0 0 auto;
 }
 
+/* Ô chọn nấc độ hiển thị nền: nằm phẳng trong lõm của hàng, không có lõm
+   riêng bao quanh nên chữ không bị vẹt. Nền trong để lộ lõm của hàng;
+   giữ background-image để mũi tên vẫn hiện. */
+.sp-row select.inp {
+  width: auto;
+  min-width: 72px;
+  height: 26px;
+  padding: 0 26px 0 12px;
+  background-color: transparent;
+  box-shadow: none;
+  flex: 0 0 auto;
+}
+
 .sp-unit {
   font-size: 11px;
   color: var(--muted);
@@ -925,14 +939,23 @@ select.inp {
 
 /* ── popup nổi: số dư và request cuối ────────────────────────── */
 
+/* Cửa sổ popup là cửa sổ trong suốt: nền trang phải trong để mức nền đặt
+   trong cài đặt lộ ra màn hình phía sau. */
+html.float-doc,
+html.float-doc body {
+  background: transparent;
+}
+
+/* Phẳng, bo tròn hết cỡ hai đầu (viên thuốc), không bóng: 4 góc không còn
+   vệt mờ. Chỉ nền mờ đi theo nấc cài đặt; chữ và icon giữ nguyên độ rõ. */
 .float-popup {
   height: 100%;
-  padding: 5px 9px;
+  padding: 5px 12px;
   display: flex;
   flex-direction: row;
   gap: 6px;
-  background: var(--neu-bg);
-  border-radius: 16px;
+  background: rgba(224, 229, 236, var(--float-bg-opacity, 0));
+  border-radius: 999px;
   user-select: none;
   -webkit-user-select: none;
   overflow: hidden;
@@ -977,6 +1000,10 @@ select.inp {
 .float-actions .neu-icon {
   width: 22px;
   height: 22px;
+  /* Nút phẳng: nền cùng màu popup theo nấc cài đặt, không quầng lồi lõm. */
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 
 /* Ghim đang bật: icon thẳng; bỏ ghim: icon nghiêng */

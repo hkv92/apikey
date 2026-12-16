@@ -38,8 +38,8 @@
         "alwaysOnTop": true,
         "skipTaskbar": true,
         "focus": false,
-        "shadow": true,
-        "backgroundColor": "#e0e5ec",
+        "shadow": false,
+        "transparent": true,
         "dragDropEnabled": false
       }
     ],

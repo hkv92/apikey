@@ -48,6 +48,8 @@ export interface FloatConfig {
   enabled: boolean;
   pinned: boolean;
   auto_close_secs: number;
+  /** Độ hiển thị nền popup (%): 0 = trong suốt, 100 = nền đục hoàn toàn. */
+  opacity_pct: number;
   x?: number | null;
   y?: number | null;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { MouseEvent } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
@@ -8,6 +8,8 @@ import { cost, money, tokens } from "./format";
 import type { FloatConfig, FloatData } from "./types";
 
 const win = getCurrentWindow();
+/** Cửa sổ popup là cửa sổ trong suốt: nền trang phải trong để thấy màn hình phía sau. */
+document.documentElement.classList.add("float-doc");
 
 /** Cao cố định của popup (bớt khoảng trống trên dưới); chiều rộng tự co giãn. */
 const POPUP_HEIGHT = 36;
@@ -15,6 +17,8 @@ const POPUP_HEIGHT = 36;
 export function Popup() {
   const [data, setData] = useState<FloatData | null>(null);
   const [pinned, setPinned] = useState(true);
+  /** Độ trong suốt popup (%); 0 = đục hoàn toàn. */
+  const [opacityPct, setOpacityPct] = useState(0);
   const dataRef = useRef<HTMLSpanElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
 
@@ -24,13 +28,21 @@ export function Popup() {
         .then(setData)
         .catch(console.error);
     };
+    const loadConfig = () => {
+      invoke<FloatConfig>("get_float_config")
+        .then((c) => {
+          setPinned(c.pinned);
+          setOpacityPct(c.opacity_pct ?? 0);
+        })
+        .catch(console.error);
+    };
     load();
-    invoke<FloatConfig>("get_float_config")
-      .then((c) => setPinned(c.pinned))
-      .catch(console.error);
+    loadConfig();
     const stop = listen("usage-changed", load);
+    const stopConfig = listen("float-config-changed", loadConfig);
     return () => {
       stop.then((fn) => fn());
+      stopConfig.then((fn) => fn());
     };
   }, []);
 
@@ -148,7 +160,11 @@ export function Popup() {
   }, []);
 
   return (
-    <main className="float-popup" onMouseDown={drag}>
+    <main
+      className="float-popup"
+      style={{ "--float-bg-opacity": opacityPct / 100 } as CSSProperties}
+      onMouseDown={drag}
+    >
       <div className="float-data">
         <span ref={dataRef} className="float-line">
           {data?.last || data?.balance != null ? (
@@ -176,7 +192,7 @@ export function Popup() {
 
       <div className="float-actions" ref={actionsRef}>
         <button
-          className={`neu-icon${pinned ? "" : " is-tilt"}`}
+          className={`neu-icon is-pin${pinned ? "" : " is-tilt"}`}
           title={pinned ? "Bỏ ghim" : "Ghim luôn trên cùng"}
           onClick={togglePin}
         >

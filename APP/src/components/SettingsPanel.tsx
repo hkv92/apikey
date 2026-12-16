@@ -12,8 +12,10 @@ export function SettingsPanel(props: {
   onToggleAutostart: () => void;
   floatEnabled: boolean;
   autoCloseSecs: number;
+  opacityPct: number;
   onToggleFloat: () => void;
   onChangeAutoClose: (secs: number) => void;
+  onChangeOpacity: (pct: number) => void;
   onOpenFolder: () => void;
   onClose: () => void;
 }) {
@@ -96,6 +98,23 @@ export function SettingsPanel(props: {
           }}
         />
         <span className="sp-unit">giây</span>
+      </div>
+
+      <div className="sp-row">
+        <span>Độ hiển thị nền</span>
+        <select
+          className="inp mono"
+          value={props.opacityPct}
+          disabled={!props.floatEnabled}
+          title="Độ hiển thị nền của popup; 0% là không có nền, 100% là nền đục hoàn toàn"
+          onChange={(e) => props.onChangeOpacity(Number(e.target.value))}
+        >
+          {[0, 25, 50, 75, 100].map((n) => (
+            <option key={n} value={n}>
+              {n}%
+            </option>
+          ))}
+        </select>
       </div>
     </div>
   );

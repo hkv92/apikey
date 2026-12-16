@@ -187,7 +187,7 @@ async fn fetch_balance(client: &reqwest::Client, root: &str, pat: &str) -> Optio
             .and_then(|d| d.get("balance"))
             .and_then(Value::as_f64),
         Err(e) => {
-            eprintln!("apikey: đọc số dư Vilao lỗi: {e}");
+            crate::devlog::log_dev!("apikey: đọc số dư Vilao lỗi: {e}");
             None
         }
     }
@@ -243,14 +243,27 @@ pub async fn fetch_usage(
     let keys = match fetch_keys(&client, &root, pat).await {
         Ok(keys) => keys,
         Err(e) => {
-            eprintln!("apikey: đọc danh sách key Vilao lỗi: {e}");
+            crate::devlog::log_dev!("apikey: đọc danh sách key Vilao lỗi: {e}");
             return Ok(UsageSummary {
                 balance,
                 last: None,
             });
         }
     };
-    if let Some(key) = pick_key(api_key, &keys) {
+    let picked = pick_key(api_key, &keys);
+    match picked {
+        Some(key) => crate::devlog::log_trace!(
+            "apikey: khớp key '{}' (lần dùng cuối {:?}), tổng {} key",
+            key.key_prefix,
+            key.last_used_at,
+            keys.len()
+        ),
+        None => crate::devlog::log_trace!(
+            "apikey: KHÔNG khớp key nào trong {} key của tài khoản -> không có request cuối",
+            keys.len()
+        ),
+    }
+    if let Some(key) = picked {
         // `last_used_at` là mốc Vilao trả sẵn cho key này; chuỗi `0001-01-01`
         // nghĩa là key chưa từng dùng.
         let last_used = key
@@ -269,7 +282,7 @@ pub async fn fetch_usage(
                 Ok(record) => record,
                 // Lỗi mạng: không làm hỏng số dư đã lấy được.
                 Err(e) => {
-                    eprintln!("apikey: đọc lịch sử Vilao lỗi: {e}");
+                    crate::devlog::log_dev!("apikey: đọc lịch sử Vilao lỗi: {e}");
                     None
                 }
             };
