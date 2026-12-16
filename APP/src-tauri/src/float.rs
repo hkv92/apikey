@@ -282,7 +282,14 @@ fn poll(app: &AppHandle) -> Duration {
     }
 
     let pat = provider.pat.trim().to_string();
-    match tauri::async_runtime::block_on(usage::fetch_usage(&provider.base_url, &pat)) {
+    let api_key = provider.key.trim().to_string();
+    let seen = provider.usage_last.as_ref().map(|l| l.created_at.as_str());
+    match tauri::async_runtime::block_on(usage::fetch_usage(
+        &provider.base_url,
+        &pat,
+        &api_key,
+        seen,
+    )) {
         Ok(summary) => apply_usage(app, &state, &provider, summary, enabled),
         Err(e) => eprintln!("apikey: đọc số dư lỗi: {e}"),
     }
@@ -310,12 +317,17 @@ fn apply_usage(
     let pat = provider.pat.trim().to_string();
     {
         let mut list = state.providers.lock().unwrap();
-        for p in list.iter_mut() {
-            // PAT gắn với tài khoản: mọi provider dùng chung PAT nhận cùng số liệu.
-            if !p.pat.trim().is_empty() && p.pat.trim() == pat {
-                p.usage_balance = balance;
-                p.usage_last = last.clone();
+        // Số dư là của cả tài khoản: mọi provider dùng chung PAT nhận cùng giá trị.
+        if let Some(b) = summary.balance {
+            for p in list.iter_mut() {
+                if !p.pat.trim().is_empty() && p.pat.trim() == pat {
+                    p.usage_balance = Some(b);
+                }
             }
+        }
+        // Request cuối gắn với đúng key đang bật: chỉ provider này được cập nhật.
+        if let Some(p) = list.iter_mut().find(|p| p.id == provider.id) {
+            p.usage_last = last;
         }
     }
 

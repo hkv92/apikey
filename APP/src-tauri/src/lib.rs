@@ -267,11 +267,16 @@ async fn fetch_models(base_url: String, api_key: String) -> Result<Vec<String>, 
     probe::fetch_models(&base_url, &api_key).await
 }
 
-/// Số dư và request cuối qua API quản lý của provider (hiện hỗ trợ Vilao).
-/// PAT gắn với tài khoản nên provider dùng chung PAT sẽ nhận cùng kết quả.
+/// Số dư tài khoản và request cuối của đúng key đang dùng (hiện hỗ trợ Vilao).
+/// Số dư của mọi provider dùng chung PAT giống nhau; request cuối theo từng key.
 #[tauri::command]
-async fn fetch_usage(base_url: String, pat: String) -> Result<usage::UsageSummary, String> {
-    usage::fetch_usage(&base_url, &pat).await
+async fn fetch_usage(
+    base_url: String,
+    pat: String,
+    api_key: String,
+    seen: Option<String>,
+) -> Result<usage::UsageSummary, String> {
+    usage::fetch_usage(&base_url, &pat, &api_key, seen.as_deref()).await
 }
 
 #[tauri::command]

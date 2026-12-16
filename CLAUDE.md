@@ -108,8 +108,9 @@ Files:
 
 ### Test thủ công
 
-- Khi tạo file để test thủ công (script thử gọi dịch vụ ngoài, dữ liệu mẫu, log): đặt trong một thư mục riêng, không để ở thư mục tạm của hệ điều hành và không để lẫn vào `APP/`.
-- Mỗi lần test một thư mục con riêng, tên không dấu. Script và dữ liệu vào/ra tách thành `scripts/` và `data/` trong đó.
+- Khi tạo file để test thủ công (script thử gọi dịch vụ ngoài, dữ liệu mẫu, log): đặt trong `C:\Users\hokha\Desktop\apikey\TEST`, không để ở thư mục tạm của hệ điều hành, không để lẫn vào `APP/`, không tạo thư mục test ở chỗ khác.
+- Mỗi lần test một thư mục con riêng, đặt tên `NN-ten-test` (số thứ tự tăng dần, tên không dấu). Script và dữ liệu vào/ra tách thành `scripts/` và `data/` trong đó.
+- ❌ Trước khi tạo test mới: xem danh sách thư mục trong `TEST/` và đọc qua script/kết quả của các test cũ. Nếu đã có test trả lời được cùng câu hỏi thì dùng lại kết quả đó, không tạo trùng.
 - Test xong báo user đường dẫn thư mục. Chỉ xóa khi user bảo xóa.
 
 ### AI hay code
