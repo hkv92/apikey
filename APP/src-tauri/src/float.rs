@@ -195,10 +195,34 @@ fn place(app: &AppHandle, state: &AppState, win: &WebviewWindow) {
     let _ = win.set_position(PhysicalPosition::new(x, y));
 }
 
+/// Gắn cờ `WS_EX_NOACTIVATE` cho cửa sổ popup: nó vẫn hiện trên cùng và nhận
+/// click, nhưng không bao giờ tự đoạt focus, nên app đang dùng không bị gián đoạn.
+#[cfg(windows)]
+fn set_no_activate(win: &WebviewWindow) {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_NOACTIVATE,
+    };
+    if let Ok(hwnd) = win.hwnd() {
+        let hwnd = windows::Win32::Foundation::HWND(hwnd.0);
+        unsafe {
+            let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+            SetWindowLongPtrW(
+                hwnd,
+                GWL_EXSTYLE,
+                (style | WS_EX_NOACTIVATE.0) as isize,
+            );
+        }
+    }
+}
+
 fn show(app: &AppHandle, state: &AppState) {
     let Some(win) = app.get_webview_window(WINDOW) else {
         return;
     };
+    // Mỗi lần show Windows đều kích hoạt cửa sổ; cờ NOACTIVATE chỉ áp dụng khi
+    // cửa sổ được tạo lại nên phải đặt lại trước mỗi lần hiện.
+    #[cfg(windows)]
+    set_no_activate(&win);
     place(app, state, &win);
     // Popup đang ẩn thì giao diện chưa kịp tự giãn khổ theo số liệu mới (vòng
     // chờ vẽ không chạy khi cửa sổ ẩn). Chờ một nhịp ngắn cho nó đo và đổi khổ
