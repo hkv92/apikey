@@ -123,14 +123,72 @@ function emptyProvider(): Provider {
   };
 }
 
+/** Nút trong ô key: chép giá trị đầy đủ vào clipboard, hiện dấu tích khi đã chép. */
+function CopyButton(props: { value: string }) {
+  // Nhớ đúng chuỗi đã chép, để đổi provider thì dấu tích không còn hiện nhầm.
+  const [copied, setCopied] = useState<string | null>(null);
+  const done = copied !== null && copied === props.value;
+
+  useEffect(() => {
+    if (copied === null) return;
+    const timer = window.setTimeout(() => setCopied(null), 1500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(props.value.trim());
+      setCopied(props.value);
+    } catch (e) {
+      console.error("Không sao chép được vào clipboard", e);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      className="eye copy"
+      title={done ? "Đã sao chép" : "Sao chép API key"}
+      disabled={!props.value.trim()}
+      onClick={copy}
+    >
+      <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+        {done ? (
+          <path
+            d="M3 8.5l3.2 3.2L13 4.8"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ) : (
+          <path
+            d="M6 5.5h6.5v8H6zM10 5.5v-3H3.5v8H6"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.3"
+            strokeLinejoin="round"
+          />
+        )}
+      </svg>
+    </button>
+  );
+}
+
 /** Ô nhập API key: che giữa (chỉ thấy 4 ký tự đầu/cuối), nút mắt để xem đầy đủ. */
-function KeyInput(props: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+function KeyInput(props: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  copyable?: boolean;
+}) {
   const [focus, setFocus] = useState(false);
   const [reveal, setReveal] = useState(false);
   const shown = reveal || focus;
 
   return (
-    <div className="key-wrap">
+    <div className={props.copyable ? "key-wrap has-copy" : "key-wrap"}>
       <input
         className="inp mono"
         autoComplete="off"
@@ -142,6 +200,7 @@ function KeyInput(props: { value: string; onChange: (v: string) => void; placeho
         onBlur={() => setFocus(false)}
         onChange={(e) => props.onChange(e.target.value)}
       />
+      {props.copyable && <CopyButton value={props.value} />}
       <button
         type="button"
         className="eye"
@@ -268,7 +327,7 @@ function ProviderForm(props: {
 
       <div className="field">
         <label className="label">API key</label>
-        <KeyInput value={p.key} onChange={(v) => onPatch({ key: v })} />
+        <KeyInput value={p.key} onChange={(v) => onPatch({ key: v })} copyable />
       </div>
 
       <div className="grid2" style={{ marginTop: 12 }}>

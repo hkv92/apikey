@@ -747,6 +747,20 @@ select.inp {
   background: rgba(163, 177, 198, 0.25);
 }
 
+/* Nút sao chép nằm ngay bên trái nút mắt */
+.key-wrap.has-copy .inp {
+  padding-right: 62px;
+}
+
+.eye.copy {
+  right: 31px;
+}
+
+.eye:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 /* ── context menu ────────────────────────────────────────────── */
 
 .context-menu {
