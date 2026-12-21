@@ -791,8 +791,8 @@ export default function App() {
               <div
                 key={p.id}
                 className={`prov${p.id === selected ? " sel" : ""}${
-                  p.id === active ? " act" : ""
-                }${p.id === dragId ? " dragging" : ""}${
+                  p.id === dragId ? " dragging" : ""
+                }${
                   dragId && p.id === overId && p.id !== dragId ? " over" : ""
                 }`}
                 draggable
