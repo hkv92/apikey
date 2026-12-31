@@ -534,23 +534,29 @@ pub fn hide_float(app: AppHandle, state: State<'_, AppState>) {
     hide(&app, &state);
 }
 
-/// Khôi phục vị trí popup về giữa màn hình chính và lưu lại, để thoát khỏi
-/// vị trí bị kéo ra ngoài tầm nhìn. Nếu popup đang hiện thì cũng dời ngay,
-/// vì sự kiện di chuyển chỉ ghi vào bộ nhớ chứ không tự ghi file.
+/// Reset popup: đưa popup về giữa màn hình chính và về luôn trạng thái ghim
+/// (luôn nằm trên cùng), rồi lưu lại. Nếu popup đang hiện thì áp ngay; vị trí
+/// cũ bị kéo ra ngoài tầm nhìn cũng thoát được nhờ dời về giữa màn hình.
 #[tauri::command]
-pub fn reset_float_position(app: AppHandle, state: State<'_, AppState>) {
-    let center = app
-        .get_webview_window(WINDOW)
-        .map(|win| {
-            let pos = center_position(&app, &win);
-            let _ = win.set_position(PhysicalPosition::new(pos.0, pos.1));
-            Some(pos)
-        })
-        .unwrap_or(None);
-    {
+pub fn reset_float(app: AppHandle, state: State<'_, AppState>) {
+    if let Some(win) = app.get_webview_window(WINDOW) {
+        let (cx, cy) = center_position(&app, &win);
+        let _ = win.set_always_on_top(true);
+        let _ = win.set_position(PhysicalPosition::new(cx, cy));
+        {
+            let mut config = state.float.lock().unwrap();
+            config.pinned = true;
+            config.x = Some(cx);
+            config.y = Some(cy);
+        }
+    } else {
+        // Không thấy cửa sổ popup: vẫn về ghim và xoá vị trí đã lưu, lần
+        // hiện sau tự về mặc định ở góc trên bên phải.
         let mut config = state.float.lock().unwrap();
-        config.x = center.map(|p| p.0);
-        config.y = center.map(|p| p.1);
+        config.pinned = true;
+        config.x = None;
+        config.y = None;
     }
     persist(&app, &state);
+    let _ = app.emit("float-config-changed", ());
 }

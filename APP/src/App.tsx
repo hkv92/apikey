@@ -789,9 +789,11 @@ export default function App() {
     }
   };
 
-  /** Khôi phục vị trí popup về giữa màn hình; lỗi thì hiện thông báo. */
-  const resetFloatPosition = () => {
-    invoke("reset_float_position").catch((e) => setNotice(String(e)));
+  /** Reset popup: về giữa màn hình và bật lại chế độ ghim; lỗi thì hiện thông báo. */
+  const resetFloat = () => {
+    invoke("reset_float")
+      .then(() => invoke<FloatConfig>("get_float_config").then(setFloatCfg))
+      .catch((e) => setNotice(String(e)));
   };
 
   /** Đổi độ trong suốt của popup; backend kẹp trong khoảng 0–100%. */
@@ -836,7 +838,7 @@ export default function App() {
           autoCloseSecs={floatCfg.auto_close_secs}
           opacityPct={floatCfg.opacity_pct}
           onToggleFloat={toggleFloat}
-          onResetFloatPosition={resetFloatPosition}
+          onResetFloat={resetFloat}
           onChangeAutoClose={changeAutoClose}
           onChangeOpacity={changeOpacity}
           onOpenFolder={() => invoke("open_settings_folder").catch(() => {})}
