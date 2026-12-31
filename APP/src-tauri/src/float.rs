@@ -179,6 +179,22 @@ fn default_position(app: &AppHandle, win: &WebviewWindow) -> (i32, i32) {
     }
 }
 
+/// Tâm màn hình chính, để khôi phục vị trí popup khi bị kéo ra ngoài tầm nhìn.
+fn center_position(app: &AppHandle, win: &WebviewWindow) -> (i32, i32) {
+    let size = win.outer_size().unwrap_or(tauri::PhysicalSize::new(232, 88));
+    match app.primary_monitor() {
+        Ok(Some(monitor)) => {
+            let pos = monitor.position();
+            let msize = monitor.size();
+            (
+                pos.x + (msize.width as i32 - size.width as i32) / 2,
+                pos.y + (msize.height as i32 - size.height as i32) / 2,
+            )
+        }
+        _ => (200, 120),
+    }
+}
+
 /// Đặt lại đúng vị trí đã kéo; vị trí cũ rơi ra ngoài màn hình thì về mặc định.
 fn place(app: &AppHandle, state: &AppState, win: &WebviewWindow) {
     let saved = {
@@ -516,4 +532,25 @@ pub fn get_float_data(state: State<'_, AppState>) -> Option<FloatData> {
 #[tauri::command]
 pub fn hide_float(app: AppHandle, state: State<'_, AppState>) {
     hide(&app, &state);
+}
+
+/// Khôi phục vị trí popup về giữa màn hình chính và lưu lại, để thoát khỏi
+/// vị trí bị kéo ra ngoài tầm nhìn. Nếu popup đang hiện thì cũng dời ngay,
+/// vì sự kiện di chuyển chỉ ghi vào bộ nhớ chứ không tự ghi file.
+#[tauri::command]
+pub fn reset_float_position(app: AppHandle, state: State<'_, AppState>) {
+    let center = app
+        .get_webview_window(WINDOW)
+        .map(|win| {
+            let pos = center_position(&app, &win);
+            let _ = win.set_position(PhysicalPosition::new(pos.0, pos.1));
+            Some(pos)
+        })
+        .unwrap_or(None);
+    {
+        let mut config = state.float.lock().unwrap();
+        config.x = center.map(|p| p.0);
+        config.y = center.map(|p| p.1);
+    }
+    persist(&app, &state);
 }

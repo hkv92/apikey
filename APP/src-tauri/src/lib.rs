@@ -416,6 +416,7 @@ pub fn run() {
             float::set_float_pinned,
             float::set_float_auto_close,
             float::set_float_opacity,
+            float::reset_float_position,
             float::get_float_data,
             float::hide_float
         ])

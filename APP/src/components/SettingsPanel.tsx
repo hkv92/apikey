@@ -14,6 +14,7 @@ export function SettingsPanel(props: {
   autoCloseSecs: number;
   opacityPct: number;
   onToggleFloat: () => void;
+  onResetFloatPosition: () => void;
   onChangeAutoClose: (secs: number) => void;
   onChangeOpacity: (pct: number) => void;
   onOpenFolder: () => void;
@@ -115,6 +116,18 @@ export function SettingsPanel(props: {
             </option>
           ))}
         </select>
+      </div>
+
+      <div className="sp-row">
+        <span>Vị trí popup</span>
+        <button
+          className="btn small"
+          disabled={!props.floatEnabled}
+          title="Đưa popup về giữa màn hình, phòng khi bị kéo ra khỏi màn hình"
+          onClick={props.onResetFloatPosition}
+        >
+          Về giữa màn hình
+        </button>
       </div>
     </div>
   );
